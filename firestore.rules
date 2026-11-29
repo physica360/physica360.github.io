@@ -1,0 +1,61 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isUser(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    // Users: readable only by the owning verified user; plan, credits, role, and isOwner
+    // are strictly server-managed via Firebase Admin SDK and NEVER client-writable.
+    match /users/{uid} {
+      allow get: if isUser(uid);
+      allow list: if false;
+      allow create, update, delete: if false;
+
+      match /savedModels/{modelId} {
+        allow get, list: if isUser(uid);
+        allow create, update: if isUser(uid) &&
+          request.resource.data.ownerId == request.auth.uid;
+        allow delete: if isUser(uid);
+      }
+    }
+
+    // Public catalog collections (written only by server Admin SDK after requireOwner)
+    match /siteModels/{modelId} {
+      allow get, list: if true;
+      allow write: if false;
+    }
+
+    match /siteOffers/{offerId} {
+      allow get, list: if true;
+      allow write: if false;
+    }
+
+    // Server-only collections (zero client access)
+    match /simCache/{cacheKey} {
+      allow read, write: if false;
+    }
+
+    match /userSimulations/{simId} {
+      allow read, write: if false;
+    }
+
+    match /auditLog/{logId} {
+      allow read, write: if false;
+    }
+  }
+}

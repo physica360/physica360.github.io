@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile tracking subscription tier and AI 3D build credits.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID matching document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Private email address (PII, restricted to owner and admin)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional avatar URL."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro", "team"],
+          "description": "Current subscription plan tier."
+        },
+        "buildsUsed": {
+          "type": "integer",
+          "description": "Total AI custom 3D model builds consumed by this user."
+        },
+        "maxFreeBuilds": {
+          "type": "integer",
+          "description": "Maximum AI builds permitted on the free tier (fixed at 2)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile or quota update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "plan",
+        "buildsUsed",
+        "maxFreeBuilds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedModel": {
+      "title": "SavedModel",
+      "description": "A user's saved AI-synthesized 3D simulation blueprint.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "archetype": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "specData": {
+          "type": "object",
+          "description": "Structured Three.js simulation spec map."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "subtitle",
+        "category",
+        "archetype",
+        "prompt",
+        "specData",
+        "createdAt"
+      ]
+    },
+    "CachedModel": {
+      "title": "CachedModel",
+      "description": "Shared normalized prompt cache of AI-generated 3D scenes to minimize Gemini API credit usage.",
+      "type": "object",
+      "properties": {
+        "promptKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "normalizedPrompt": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "specData": {
+          "type": "object",
+          "description": "Structured Three.js simulation spec map."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "promptKey",
+        "normalizedPrompt",
+        "title",
+        "createdBy",
+        "specData",
+        "createdAt"
+      ]
+    },
+    "UpgradeIntent": {
+      "title": "UpgradeIntent",
+      "description": "Captured subscription upgrade request from the pricing modal.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["pro", "team"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "plan",
+        "billingCycle",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-isolated user profile with plan tier and 2-build free quota tracking."
+    },
+    "/users/{userId}/savedModels/{modelId}": {
+      "schema": {
+        "$ref": "#/entities/SavedModel"
+      },
+      "description": "Private library of AI-generated 3D models saved by the user."
+    },
+    "/cachedModels/{promptKey}": {
+      "schema": {
+        "$ref": "#/entities/CachedModel"
+      },
+      "description": "Exact-key prompt cache reducing duplicate Gemini API calls across sessions."
+    },
+    "/upgradeIntents/{intentId}": {
+      "schema": {
+        "$ref": "#/entities/UpgradeIntent"
+      },
+      "description": "Subscription upgrade requests submitted from the pricing popup modal."
+    }
+  }
+}

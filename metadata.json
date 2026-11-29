@@ -1,0 +1,6 @@
+{
+  "name": "Physica360",
+  "description": "Physica360 — Science in 360: Interactive 3D physics, anatomy, and engineering studio with real-time WebGL2 simulations, live telemetry, and Gemini AI 3D synthesis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

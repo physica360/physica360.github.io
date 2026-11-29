@@ -1,0 +1,1055 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_SIMULATION } from './data/presets';
+import { LandingView } from './components/LandingView';
+import { StudioSandbox } from './components/StudioSandbox';
+import { ModelPage } from './components/ModelPage';
+import { Toast, type ToastMessage } from './components/Toast';
+import { PricingInteraction } from './components/ui/pricing-interaction';
+import { AuthModal } from './components/AuthModal';
+import { AuthProvider, useAuth, MAX_FREE_BUILDS } from './contexts/AuthContext';
+import { Logo } from './components/Logo';
+import { authFetch } from './services/authService';
+import { SITE_URL, toSlug } from './config/site';
+import { useSeo } from './hooks/useSeo';
+import { HeroWave } from './components/ui/ai-input-hero';
+import Sidebar5 from './components/ui/sidebar-5';
+import { LibraryView } from './components/LibraryView';
+import { CreatorSidebar } from './components/CreatorSidebar';
+import { AdminPanel, type OfferBanner } from './components/AdminPanel';
+import GooeyNav from './components/ui/GooeyNav';
+import { PRESET_SHOWCASE } from './data/presets';
+import { ViewportCanvas, type ViewportHandle } from './components/ViewportCanvas';
+import type {
+  CameraPresetId,
+  SimulationSpec,
+  TelemetrySnapshot,
+} from './types/simulation';
+import { ArrowLeft, Atom, Crown, Layers, PanelLeft, Sparkles, Wand2, X } from 'lucide-react';
+
+type ViewMode = 'landing' | 'library' | 'generator' | 'sandbox' | 'model';
+
+function resolveRouteFromLocation(): { mode: ViewMode; slug: string } {
+  if (typeof window === 'undefined') return { mode: 'landing', slug: '' };
+  const hash = window.location.hash.toLowerCase();
+  if (hash === '#create' || hash === '#generator' || hash === '#synthesize') {
+    window.history.replaceState(null, '', '/create');
+    return { mode: 'generator', slug: '' };
+  }
+  if (hash === '#library' || hash === '#models') {
+    window.history.replaceState(null, '', '/library');
+    return { mode: 'library', slug: '' };
+  }
+  if (hash === '#sandbox' || hash === '#studio') {
+    window.history.replaceState(null, '', '/studio');
+    return { mode: 'sandbox', slug: '' };
+  }
+  if (hash === '#home' || hash === '#landing') {
+    window.history.replaceState(null, '', '/');
+    return { mode: 'landing', slug: '' };
+  }
+
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (pathname === '/create' || pathname === '/generator') return { mode: 'generator', slug: '' };
+  if (pathname === '/library' || pathname === '/models') return { mode: 'library', slug: '' };
+  if (pathname === '/studio' || pathname === '/sandbox') return { mode: 'sandbox', slug: '' };
+  if (pathname.startsWith('/model/')) {
+    const slug = decodeURIComponent(pathname.slice('/model/'.length));
+    return { mode: 'model', slug };
+  }
+  return { mode: 'landing', slug: '' };
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  );
+}
+
+function AppContent() {
+  const initialRoute = resolveRouteFromLocation();
+  const [viewMode, setViewMode] = useState<ViewMode>(initialRoute.mode);
+  const [activeModelSlug, setActiveModelSlug] = useState<string>(initialRoute.slug);
+  const [generatorSeedPrompt, setGeneratorSeedPrompt] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileCreatorMenu, setMobileCreatorMenu] = useState(false);
+  const pendingGeneratorSeedRef = useRef<string | null>(null);
+
+  const navigateTo = useCallback((mode: ViewMode, slug?: string) => {
+    setViewMode(mode);
+    if (slug !== undefined) setActiveModelSlug(slug);
+    if (typeof window !== 'undefined') {
+      let nextPath = '/';
+      if (mode === 'generator') nextPath = '/create';
+      else if (mode === 'library') nextPath = '/library';
+      else if (mode === 'sandbox') nextPath = '/studio';
+      else if (mode === 'model' && slug) nextPath = `/model/${encodeURIComponent(slug)}`;
+
+      if (window.location.pathname !== nextPath || window.location.hash) {
+        window.history.pushState(null, '', nextPath);
+      }
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  }, []);
+
+  useEffect(() => {
+    function syncFromUrl() {
+      const next = resolveRouteFromLocation();
+      setViewMode(next.mode);
+      setActiveModelSlug(next.slug);
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('hashchange', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+      window.removeEventListener('hashchange', syncFromUrl);
+    };
+  }, []);
+
+  const [activeSpec, setActiveSpec] = useState<SimulationSpec>(DEFAULT_SIMULATION);
+  const [params, setParams] = useState<Record<string, number>>(
+    DEFAULT_SIMULATION.initialParams
+  );
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [timeScale, setTimeScale] = useState(1.0);
+  const [showVectors, setShowVectors] = useState(true);
+  const [showTrails, setShowTrails] = useState(true);
+  const [showGrid, setShowGrid] = useState(DEFAULT_SIMULATION.theme.showGrid);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [hudCollapsed, setHudCollapsed] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [showPricing, setShowPricing] = useState(false);
+  const [showProfileSidebar, setShowProfileSidebar] = useState(false);
+
+  // Theme Management (Dark Obsidian Void vs Clean Laboratory Light)
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const saved = localStorage.getItem('kinetix_theme');
+    return saved === 'light' ? 'light' : 'dark';
+  });
+
+  // Unified Authentication & Owner Credits from AuthContext
+  const {
+    userProfile: currentUser,
+    savedModels,
+    isOwner,
+    buildsUsed,
+    maxFreeBuilds,
+    logout,
+    switchGoogleAccount,
+    recordCompletedBuild,
+    refreshProfileFromServer,
+  } = useAuth();
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  // Server siteModels are NEVER hydrated with executable generatedCode from localStorage
+  const [adminModels, setAdminModels] = useState<SimulationSpec[]>([]);
+  const [offers, setOffers] = useState<OfferBanner[]>(() => {
+    try {
+      const raw = localStorage.getItem('kinetix_admin_offers');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const refreshAdminCatalog = useCallback(async () => {
+    try {
+      const [mRes, oRes] = await Promise.all([
+        fetch('/api/admin/models'),
+        fetch('/api/admin/offers'),
+      ]);
+      if (mRes.ok) {
+        const d = await mRes.json();
+        if (Array.isArray(d?.models)) setAdminModels(d.models);
+      }
+      if (oRes.ok) {
+        const d = await oRes.json();
+        if (Array.isArray(d?.offers)) {
+          setOffers(d.offers);
+          try {
+            localStorage.setItem('kinetix_admin_offers', JSON.stringify(d.offers));
+          } catch {}
+        }
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAdminCatalog();
+  }, [refreshAdminCatalog]);
+
+  useEffect(() => {
+    if (currentUser) {
+      setShowAuthModal(false);
+    }
+  }, [currentUser]);
+
+  const viewportRef = useRef<ViewportHandle | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem('kinetix_theme', theme);
+    if (theme === 'light') {
+      document.documentElement.classList.add('light');
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.classList.remove('light');
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const pushToast = useCallback((tone: ToastMessage['tone'], text: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ id: Date.now(), tone, text });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 5200);
+  }, []);
+
+  const handleSwitchGoogleAccount = useCallback(async () => {
+    try {
+      const profile = await switchGoogleAccount();
+      pushToast(
+        'success',
+        profile.isOwner
+          ? `Signed in as Platform Owner ${profile.name} (Infinite Credits)`
+          : `Switched Google account to ${profile.name}`
+      );
+    } catch (err) {
+      setShowAuthModal(true);
+      pushToast(
+        'info',
+        err instanceof Error ? err.message : 'Select any Google account to continue.'
+      );
+    }
+  }, [switchGoogleAccount, pushToast]);
+
+  // Creator AI Lab opens ONLY after real Google account sign-in
+  const openGeneratorPage = useCallback(
+    (seedPrompt?: string) => {
+      if (!currentUser || currentUser.provider !== 'google') {
+        pendingGeneratorSeedRef.current = seedPrompt ?? '';
+        setShowAuthModal(true);
+        pushToast('info', 'Please sign in with your Google account to unlock the Creator AI Lab.');
+        return;
+      }
+      setGeneratorSeedPrompt(seedPrompt || '');
+      navigateTo('generator');
+    },
+    [currentUser, navigateTo, pushToast]
+  );
+
+  useEffect(() => {
+    if (currentUser?.provider === 'google' && pendingGeneratorSeedRef.current !== null) {
+      const queuedSeed = pendingGeneratorSeedRef.current;
+      pendingGeneratorSeedRef.current = null;
+      setGeneratorSeedPrompt(queuedSeed);
+      setShowAuthModal(false);
+      navigateTo('generator');
+    }
+  }, [currentUser, navigateTo]);
+
+  const applySimulationSpec = useCallback(
+    (nextSpec: SimulationSpec, overrideParams?: Record<string, number>) => {
+      setActiveSpec(nextSpec);
+      setParams({ ...nextSpec.initialParams, ...(overrideParams || {}) });
+      setShowGrid(nextSpec.theme.showGrid);
+      setIsPlaying(true);
+      setTimeScale(1.0);
+    },
+    []
+  );
+
+  const handleLaunchSandbox = useCallback(
+    (spec?: SimulationSpec, overrideParams?: Record<string, number>) => {
+      if (spec) {
+        applySimulationSpec(spec, overrideParams);
+      }
+      setHudCollapsed(false);
+      navigateTo('sandbox');
+    },
+    [applySimulationSpec, navigateTo]
+  );
+
+  const handleGeneratePrompt = useCallback(
+    async (prompt: string) => {
+      // Owner account has infinite credits and unlimited generations
+      if (!isOwner && buildsUsed >= maxFreeBuilds) {
+        pushToast(
+          'error',
+          'Free trial limit reached (2/2 models synthesized). Please select a subscription plan to continue creating 3D models.'
+        );
+        setShowPricing(true);
+        return;
+      }
+
+      setIsGenerating(true);
+      try {
+        const res = await authFetch('/api/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt }),
+        });
+
+        const payload = (await res.json().catch(() => ({}))) as {
+          spec?: SimulationSpec;
+          error?: string;
+          cached?: boolean;
+        };
+
+        if (!res.ok || !payload.spec) {
+          if (res.status === 401) {
+            setShowAuthModal(true);
+          } else if (res.status === 402) {
+            setShowPricing(true);
+          }
+          pushToast(
+            'error',
+            payload.error ||
+              `Simulation request failed (${res.status}${res.statusText ? ` ${res.statusText}` : ''}).`
+          );
+          return;
+        }
+
+        applySimulationSpec(payload.spec);
+        setHudCollapsed(false);
+        navigateTo('sandbox');
+
+        const nextCount = await recordCompletedBuild(prompt, payload.spec, Boolean(payload.cached));
+        void refreshProfileFromServer();
+
+        if (payload.cached) {
+          pushToast('success', `Synthesized from smart cache (0 credits used): "${payload.spec.title}"`);
+        } else if (isOwner) {
+          pushToast('success', `Synthesized (Owner Infinite Access · ∞ Credits): "${payload.spec.title}"`);
+        } else {
+          pushToast('success', `Built 3D model (${nextCount}/${maxFreeBuilds} free models used): "${payload.spec.title}"`);
+          if (nextCount >= maxFreeBuilds) {
+            setTimeout(() => {
+              pushToast('info', 'You have utilized all 2 free model generations. Upgrade to unlock unlimited builds.');
+              setShowPricing(true);
+            }, 3000);
+          }
+        }
+      } catch (err: unknown) {
+        const detail =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Unable to reach the simulation server.';
+        pushToast('error', `Network error: ${detail}`);
+      } finally {
+        setIsGenerating(false);
+      }
+    },
+    [applySimulationSpec, buildsUsed, isOwner, maxFreeBuilds, navigateTo, pushToast, recordCompletedBuild, refreshProfileFromServer]
+  );
+
+  const handleParamChange = useCallback((key: string, value: number) => {
+    setParams((prev) => ({ ...prev, [key]: value }));
+  }, []);
+
+  const handleReset = useCallback(() => {
+    setParams({ ...activeSpec.initialParams });
+    viewportRef.current?.reset();
+    pushToast('info', 'Simulation reset to initial conditions.');
+  }, [activeSpec, pushToast]);
+
+  // Global keyboard shortcuts when inside Fullscreen Studio Sandbox
+  useEffect(() => {
+    if (viewMode !== 'sandbox') return;
+
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setIsPlaying((prev) => !prev);
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        handleReset();
+      } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        setTimeScale((prev) => (prev < 0.5 ? 1.0 : 0.25));
+      } else if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        setHudCollapsed((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        navigateTo('landing');
+      } else if (['1', '2', '3', '4'].includes(e.key)) {
+        const map: Record<string, CameraPresetId> = {
+          '1': 'perspective',
+          '2': 'top',
+          '3': 'side',
+          '4': 'closeup',
+        };
+        viewportRef.current?.setCameraPreset(map[e.key]);
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [viewMode, handleReset, navigateTo]);
+
+  // Initial 2.5-second architectural loading screen before displaying the hero section
+  const thumbPresetId =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('thumb')
+      : null;
+
+  const [siteLoading, setSiteLoading] = useState(() => !thumbPresetId);
+  const [bootProgress, setBootProgress] = useState(14);
+
+  useEffect(() => {
+    if (!siteLoading) return;
+    const t1 = window.setTimeout(() => setBootProgress(48), 450);
+    const t2 = window.setTimeout(() => setBootProgress(82), 1350);
+    const t3 = window.setTimeout(() => setBootProgress(100), 2150);
+    const t4 = window.setTimeout(() => setSiteLoading(false), 2550);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearTimeout(t4);
+    };
+  }, [siteLoading]);
+
+  const resolvedModelPage = useMemo(() => {
+    if (viewMode !== 'model' || !activeModelSlug) return null;
+    const presetMatch = PRESET_SHOWCASE.find(
+      (p) => toSlug(p.spec.title) === activeModelSlug || p.spec.id === activeModelSlug
+    );
+    if (presetMatch) {
+      return {
+        spec: presetMatch.spec,
+        slug: toSlug(presetMatch.spec.title),
+        keyEquation: presetMatch.keyEquation,
+        domainNote: presetMatch.domainNote,
+        gradeLevel: presetMatch.gradeLevel,
+        ogImage: `/og/models/${toSlug(presetMatch.spec.title)}.jpg`,
+      };
+    }
+    const adminMatch = adminModels.find(
+      (m) => (m as SimulationSpec & { slug?: string }).slug === activeModelSlug || toSlug(m.title) === activeModelSlug || m.id === activeModelSlug
+    );
+    if (adminMatch) {
+      return {
+        spec: adminMatch,
+        slug: (adminMatch as SimulationSpec & { slug?: string }).slug || toSlug(adminMatch.title),
+        keyEquation: adminMatch.equations?.[0]?.formula,
+        domainNote: adminMatch.category,
+        gradeLevel: 'Interactive 3D Exhibit',
+        ogImage: adminMatch.thumbnail && !adminMatch.thumbnail.startsWith('data:') ? adminMatch.thumbnail : '/og-default.jpg',
+      };
+    }
+    return null;
+  }, [viewMode, activeModelSlug, adminModels]);
+
+  const seoConfig = useMemo(() => {
+    if (viewMode === 'library') {
+      return {
+        title: `3D Model Library (${PRESET_SHOWCASE.length + adminModels.length}+ Models) – Physica360`,
+        description: 'Browse 34+ interactive WebGL2 3D physics, anatomy, space, and engineering models with real-time parameter controls.',
+        path: '/library',
+      };
+    }
+    if (viewMode === 'generator') {
+      return {
+        title: 'AI 3D Model Studio – Physica360',
+        description: 'Generate any custom interactive 3D science or engineering model from a text prompt with Gemini Web Research.',
+        path: '/create',
+      };
+    }
+    if (viewMode === 'sandbox') {
+      return {
+        title: `${activeSpec.title} – Interactive 3D Studio | Physica360`,
+        description: activeSpec.subtitle,
+        path: '/studio',
+      };
+    }
+    if (viewMode === 'model' && resolvedModelPage) {
+      return {
+        title: `${resolvedModelPage.spec.title} (3D Interactive Model) – Physica360`,
+        description: resolvedModelPage.spec.subtitle,
+        path: `/model/${resolvedModelPage.slug}`,
+        image: resolvedModelPage.ogImage,
+        imageAlt: `${resolvedModelPage.spec.title} interactive 3D simulation preview`,
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'LearningResource',
+          name: resolvedModelPage.spec.title,
+          description: resolvedModelPage.spec.explanation || resolvedModelPage.spec.subtitle,
+          educationalLevel: resolvedModelPage.gradeLevel || 'High School & University',
+          learningResourceType: 'Interactive 3D Simulation',
+          url: `${SITE_URL}/model/${resolvedModelPage.slug}`,
+          image: `${SITE_URL}${resolvedModelPage.ogImage}`,
+          isPartOf: { '@type': 'WebSite', name: 'Physica360', url: `${SITE_URL}/` },
+        },
+      };
+    }
+    return {
+      title: 'Physica360 | Interactive 3D Physics, Anatomy & Engineering Studio',
+      description: 'Physica360: Explore 34+ interactive WebGL2 3D models—from rocket launches, jet engines, and human anatomy to black holes—or generate any custom 3D model with Gemini AI.',
+      path: '/',
+    };
+  }, [viewMode, adminModels.length, activeSpec.title, activeSpec.subtitle, resolvedModelPage]);
+
+  useSeo(seoConfig);
+
+  if (thumbPresetId) {
+    const targetPreset =
+      PRESET_SHOWCASE.find((p) => p.spec.id === thumbPresetId) || PRESET_SHOWCASE[0];
+    return (
+      <div className="h-screen w-screen overflow-hidden bg-[#06060C]">
+        <ViewportCanvas
+          spec={targetPreset.spec}
+          params={targetPreset.spec.initialParams}
+          isPlaying={true}
+          timeScale={1}
+          showVectors={false}
+          showTrails={true}
+          showGrid={false}
+          autoRotate={false}
+          performanceMode={false}
+          className="h-full w-full"
+        />
+      </div>
+    );
+  }
+
+  if (siteLoading) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0A0A0B] text-white px-6">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 680px 420px at 50% 45%, rgba(139,92,246,0.16) 0%, transparent 72%)',
+          }}
+        />
+        <div className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
+          <div className="flex items-center justify-center">
+            <Logo variant="icon" size={120} animated />
+          </div>
+          <div className="mt-4 physica-fade-up">
+            <Logo variant="wordmark" size={44} showTagline />
+          </div>
+          <p className="mt-4 text-xs text-[#A5A6C2]">
+            {bootProgress < 48
+              ? 'Loading 34 procedural WebGL2 models...'
+              : bootProgress < 85
+                ? 'Warming Three.js physics & bloom shaders...'
+                : 'Entering Interactive 3D Hero Stage...'}
+          </p>
+          <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#6366F1] to-[#60A5FA] transition-all duration-500"
+              style={{ width: `${bootProgress}%` }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setSiteLoading(false)}
+            className="mt-5 font-mono text-[11px] text-zinc-500 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
+          >
+            Skip loader →
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
+      {viewMode === 'landing' ? (
+        <div key="landing">
+          <LandingView
+              activeSpec={activeSpec}
+              isGenerating={isGenerating}
+              onLaunchSandbox={handleLaunchSandbox}
+              onGeneratePrompt={handleGeneratePrompt}
+              onOpenPricing={() => setShowPricing(true)}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              currentUser={currentUser}
+              onOpenAuth={() => setShowAuthModal(true)}
+              onOpenGenerator={openGeneratorPage}
+              onOpenLibrary={() => navigateTo('library')}
+              onOpenProfile={() => setShowProfileSidebar(true)}
+              onSwitchAccount={() => void handleSwitchGoogleAccount()}
+              onLogout={() => {
+                void logout();
+                pushToast('info', 'You have been signed out.');
+              }}
+              savedCount={savedModels.length}
+              buildsUsed={buildsUsed}
+              maxFreeBuilds={MAX_FREE_BUILDS}
+              offers={offers}
+              adminModels={adminModels}
+              onOpenAdmin={() => setShowAdminPanel(true)}
+            />
+        </div>
+      ) : viewMode === 'library' ? (
+        <div key="library">
+          <LibraryView
+              onBackHome={() => navigateTo('landing')}
+              onOpenGenerator={openGeneratorPage}
+              onLaunchSandbox={handleLaunchSandbox}
+              onOpenPricing={() => setShowPricing(true)}
+              onOpenAuth={() => setShowAuthModal(true)}
+              onOpenProfile={() => setShowProfileSidebar(true)}
+              onSwitchAccount={() => void handleSwitchGoogleAccount()}
+              onLogout={() => {
+                void logout();
+                pushToast('info', 'You have been signed out.');
+              }}
+              currentUser={currentUser}
+              savedModels={savedModels}
+              adminModels={adminModels}
+              onOpenAdmin={() => setShowAdminPanel(true)}
+              buildsUsed={buildsUsed}
+              maxFreeBuilds={MAX_FREE_BUILDS}
+            />
+        </div>
+      ) : viewMode === 'model' ? (
+        <div key={`model-${activeModelSlug}`}>
+          {resolvedModelPage ? (
+            <ModelPage
+              spec={resolvedModelPage.spec}
+              keyEquation={resolvedModelPage.keyEquation}
+              domainNote={resolvedModelPage.domainNote}
+              gradeLevel={resolvedModelPage.gradeLevel}
+              onBackToLibrary={() => navigateTo('library')}
+              onLaunchStudio={handleLaunchSandbox}
+              onOpenGenerator={openGeneratorPage}
+            />
+          ) : (
+            <div className="flex min-h-screen flex-col items-center justify-center bg-[#06060C] px-6 text-center text-white">
+              <h1 className="text-2xl font-bold">3D Model Not Found</h1>
+              <p className="mt-2 text-sm text-[#A5A6C2]">
+                This 3D model could not be found. Browse our full 3D Library to explore all exhibits.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigateTo('library')}
+                className="mt-5 rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-violet-100 cursor-pointer"
+              >
+                Browse 3D Library
+              </button>
+            </div>
+          )}
+        </div>
+      ) : viewMode === 'generator' ? (
+        <div
+          key="generator"
+          className="relative flex h-screen w-screen overflow-hidden bg-[#06060C] text-white"
+        >
+            {/* Google Sign-In Gate if visitor hasn't signed in with Google yet */}
+            {!currentUser || currentUser.provider !== 'google' ? (
+              <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+                <div className="max-w-md rounded-3xl border border-violet-500/30 bg-[#0B0B14] p-8 shadow-2xl">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 shadow-lg shadow-violet-600/30">
+                    <Sparkles className="h-6 w-6 text-white" />
+                  </div>
+                  <h2 className="mt-4 text-2xl font-semibold text-white">
+                    Google Sign-In Required for AI Lab
+                  </h2>
+                  <p className="mt-2 text-sm text-zinc-400">
+                    To keep the studio light and save your custom 3D creations across devices, the
+                    Creator AI Lab unlocks after signing in with your Google account.
+                  </p>
+                  <div className="mt-6 flex flex-col gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowAuthModal(true)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#06060C] hover:bg-violet-100 transition-colors cursor-pointer"
+                    >
+                      <span>Sign In with Google Account</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('landing')}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-xs font-medium text-zinc-300 hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Back to Home Page</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Desktop Gemini / Antigravity AI Workspace Sidebar */}
+                <div className="hidden lg:flex h-full">
+                  <CreatorSidebar
+                    currentUser={currentUser}
+                    savedModels={savedModels}
+                    buildsUsed={buildsUsed}
+                    maxFreeBuilds={MAX_FREE_BUILDS}
+                    isCollapsed={sidebarCollapsed}
+                    onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+                    onNewPrompt={(seed) => setGeneratorSeedPrompt(seed ?? '')}
+                    onExitHome={() => navigateTo('landing')}
+                    onOpenLibrary={() => navigateTo('library')}
+                    onLaunchModel={(spec) => handleLaunchSandbox(spec)}
+                    onSwitchAccount={() => void handleSwitchGoogleAccount()}
+                    onLogout={() => {
+                      void logout();
+                      navigateTo('landing');
+                      pushToast('info', 'Signed out and exited AI Lab.');
+                    }}
+                    onOpenPricing={() => setShowPricing(true)}
+                  />
+                </div>
+
+                {/* Mobile Slide-Over AI Sidebar */}
+                {mobileCreatorMenu && (
+                  <div className="fixed inset-0 z-50 flex lg:hidden bg-black/70 backdrop-blur-sm">
+                    <div className="relative h-full shadow-2xl">
+                      <CreatorSidebar
+                        currentUser={currentUser}
+                        savedModels={savedModels}
+                        buildsUsed={buildsUsed}
+                        maxFreeBuilds={MAX_FREE_BUILDS}
+                        isCollapsed={false}
+                        onToggleCollapse={() => setMobileCreatorMenu(false)}
+                        onNewPrompt={(seed) => {
+                          setGeneratorSeedPrompt(seed ?? '');
+                          setMobileCreatorMenu(false);
+                        }}
+                        onExitHome={() => {
+                          setMobileCreatorMenu(false);
+                          navigateTo('landing');
+                        }}
+                        onOpenLibrary={() => {
+                          setMobileCreatorMenu(false);
+                          navigateTo('library');
+                        }}
+                        onLaunchModel={(spec) => {
+                          setMobileCreatorMenu(false);
+                          handleLaunchSandbox(spec);
+                        }}
+                        onSwitchAccount={() => {
+                          setMobileCreatorMenu(false);
+                          void handleSwitchGoogleAccount();
+                        }}
+                        onLogout={() => {
+                          setMobileCreatorMenu(false);
+                          void logout();
+                          navigateTo('landing');
+                        }}
+                        onOpenPricing={() => {
+                          setMobileCreatorMenu(false);
+                          setShowPricing(true);
+                        }}
+                      />
+                    </div>
+                    <div className="flex-1" onClick={() => setMobileCreatorMenu(false)} />
+                  </div>
+                )}
+
+                {/* Main Right Creator Workspace */}
+                <div className="flex flex-1 flex-col min-w-0 h-full overflow-y-auto">
+                  {/* Top Bar with Centered GooeyNav + Effortless Exit */}
+                  <header className="sticky top-0 z-30 h-16 shrink-0 border-b border-white/10 bg-[#06060C]/90 backdrop-blur-md px-4 sm:px-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                    <div className="flex items-center justify-self-start gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setMobileCreatorMenu(true)}
+                        className="lg:hidden rounded-lg border border-white/15 bg-white/5 p-2 text-zinc-200 hover:bg-white/10 cursor-pointer"
+                        aria-label="Open AI Sidebar"
+                      >
+                        <PanelLeft className="h-4 w-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => navigateTo('landing')}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/25 hover:text-white transition-all cursor-pointer"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Exit AI Lab</span>
+                      </button>
+                    </div>
+
+                    <div className="hidden md:flex justify-self-center">
+                      <GooeyNav
+                        activeIndex={2}
+                        size="sm"
+                        theme="dark"
+                        color="#7c3aed"
+                        activeTextColor="#ffffff"
+                        items={[
+                          { label: 'Home' },
+                          { label: `3D Library (${PRESET_SHOWCASE.length})` },
+                          { label: 'AI Lab' },
+                          { label: 'Pricing' },
+                        ]}
+                        onChange={(idx) => {
+                          if (idx === 0) navigateTo('landing');
+                          else if (idx === 1) navigateTo('library');
+                          else if (idx === 3) setShowPricing(true);
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-self-end gap-3">
+                      {isOwner ? (
+                        <div className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300 font-mono">
+                          <Crown className="size-3.5 text-amber-400 fill-amber-400" />
+                          <span>Owner · ∞ Credits</span>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setShowPricing(true)}
+                          className="text-xs px-3 py-1 rounded-full border border-violet-500/25 bg-violet-950/30 text-violet-300 hover:text-white hover:border-violet-500/50 transition-all cursor-pointer"
+                        >
+                          <span className="font-mono">
+                            {Math.min(buildsUsed, MAX_FREE_BUILDS)}/{MAX_FREE_BUILDS} Free
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => setShowProfileSidebar(true)}
+                        className="inline-flex items-center gap-2 p-1 pr-3 rounded-full border border-violet-500/30 bg-violet-950/40 hover:bg-violet-900/50 transition-all cursor-pointer"
+                      >
+                        <img
+                          src={currentUser.avatar}
+                          alt={currentUser.name}
+                          className="size-7 rounded-full object-cover ring-1 ring-violet-400"
+                        />
+                        <span className="text-xs font-medium text-white max-w-[120px] truncate hidden sm:inline">
+                          {currentUser.name}
+                        </span>
+                      </button>
+                    </div>
+                  </header>
+
+                  {/* Lightweight Prompt Studio */}
+                  <div className="flex-1">
+                    <HeroWave
+                      title="Synthesize 3D Worlds with Gemini AI."
+                      subtitle="Museum-grade organic anatomy, celestial bodies, and precision physics machines generated in real time."
+                      placeholder="Describe any 3D model (e.g. cutaway turbofan jet engine, human lungs, quantum orbital)..."
+                      buttonText="Synthesize 3D"
+                      isGenerating={isGenerating}
+                      onPromptSubmit={handleGeneratePrompt}
+                      onBack={() => navigateTo('landing')}
+                      onOpenPricing={() => setShowPricing(true)}
+                      buildsUsed={buildsUsed}
+                      maxFreeBuilds={MAX_FREE_BUILDS}
+                      isOwner={isOwner}
+                      hideNavbar={true}
+                      initialPrompt={generatorSeedPrompt}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+        </div>
+      ) : (
+        <div key="sandbox">
+          <StudioSandbox
+              spec={activeSpec}
+              params={params}
+              isPlaying={isPlaying}
+              timeScale={timeScale}
+              showVectors={showVectors}
+              showTrails={showTrails}
+              showGrid={showGrid}
+              autoRotate={autoRotate}
+              hudCollapsed={hudCollapsed}
+              isGenerating={isGenerating}
+              telemetry={telemetry}
+              viewportRef={viewportRef}
+              onExitSandbox={() => navigateTo('library')}
+              onParamChange={handleParamChange}
+              onTogglePlay={() => setIsPlaying((p) => !p)}
+              onReset={handleReset}
+              onTimeScaleChange={setTimeScale}
+              onToggleVectors={() => setShowVectors((v) => !v)}
+              onToggleTrails={() => setShowTrails((t) => !t)}
+              onToggleGrid={() => setShowGrid((g) => !g)}
+              onToggleAutoRotate={() => setAutoRotate((a) => !a)}
+              onToggleHudCollapsed={() => setHudCollapsed((c) => !c)}
+              onSelectPreset={applySimulationSpec}
+              onGeneratePrompt={handleGeneratePrompt}
+              onTelemetry={setTelemetry}
+              onOpenAuth={() => setShowAuthModal(true)}
+              onOpenPricing={() => setShowPricing(true)}
+              onOpenGenerator={() => openGeneratorPage()}
+              adminModels={adminModels}
+            />
+        </div>
+      )}
+
+      {/* Omnipresent Corner Encouragement Pill across Home & Library pages */}
+      {(viewMode === 'landing' || viewMode === 'library') && (
+        <button
+          type="button"
+          onClick={() => openGeneratorPage()}
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-2xl shadow-violet-600/40 border border-violet-400/40 hover:scale-105 hover:from-violet-500 hover:to-indigo-500 transition-all cursor-pointer"
+        >
+          <Wand2 className="h-3.5 w-3.5" />
+          <span>Create Your Own 3D Model</span>
+        </button>
+      )}
+
+      {/* Authentication Modal (Supports free Google Account choosing on laptop & phone) */}
+      <AuthModal
+        isOpen={showAuthModal}
+        isCompulsory={false}
+        onClose={() => setShowAuthModal(false)}
+        currentUser={currentUser}
+        onUserChange={(u) => {
+          if (u) {
+            setShowAuthModal(false);
+            pushToast('success', `Welcome back, ${u.name}!`);
+          }
+        }}
+      />
+
+      {/* User Profile Slide-Out Drawer (Sidebar5) */}
+      {showProfileSidebar && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div
+            className="fixed inset-0"
+            onClick={() => setShowProfileSidebar(false)}
+            aria-label="Close sidebar backdrop"
+          />
+          <div className="relative w-full max-w-sm h-full shadow-2xl z-10 animate-in slide-in-from-right duration-300">
+            <Sidebar5
+              currentUser={currentUser}
+              savedModels={savedModels}
+              buildsUsed={buildsUsed}
+              maxFreeBuilds={MAX_FREE_BUILDS}
+              onOpenPricing={() => {
+                setShowProfileSidebar(false);
+                setShowPricing(true);
+              }}
+              onOpenLibrary={() => {
+                setShowProfileSidebar(false);
+                navigateTo('library');
+              }}
+              onLaunchSavedModel={(spec) => {
+                setShowProfileSidebar(false);
+                handleLaunchSandbox(spec);
+              }}
+              onSwitchAccount={() => void handleSwitchGoogleAccount()}
+              onLogout={() => {
+                void logout();
+                setShowProfileSidebar(false);
+                pushToast('info', 'You have been signed out.');
+              }}
+              onClose={() => setShowProfileSidebar(false)}
+              onOpenGenerator={() => {
+                setShowProfileSidebar(false);
+                openGeneratorPage();
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Pricing Modal Pop-up */}
+      {showPricing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="relative max-w-sm w-full">
+            <button
+              onClick={() => setShowPricing(false)}
+              className="absolute -top-10 right-0 p-1.5 rounded-full bg-white/10 text-[#8A8A93] hover:text-white transition-colors"
+              aria-label="Close pricing popup"
+            >
+              <X className="size-4" />
+            </button>
+            <PricingInteraction
+              starterMonth={12}
+              starterAnnual={9.6}
+              proMonth={29}
+              proAnnual={23.2}
+              onSelectPlan={(plan, period) => {
+                pushToast('success', `Selected ${plan} (${period}) tier.`);
+                setShowPricing(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Owner Admin Studio Modal */}
+      {isOwner && currentUser && (
+        <AdminPanel
+          isOpen={showAdminPanel}
+          onClose={() => setShowAdminPanel(false)}
+          ownerEmail={currentUser.email}
+          adminModels={adminModels}
+          offers={offers}
+          onPublishModel={async (model) => {
+            const res = await authFetch('/api/admin/models', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ model }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to save model');
+            await refreshAdminCatalog();
+            pushToast('success', `Published "${model.title}" to live 3D Library!`);
+          }}
+          onDeleteModel={async (id) => {
+            const res = await authFetch(`/api/admin/models/${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+            });
+            if (res.ok) {
+              await refreshAdminCatalog();
+              pushToast('info', 'Removed custom 3D model from Library.');
+            }
+          }}
+          onLaunchModel={(model) => handleLaunchSandbox(model)}
+          onSaveOffer={async (offer) => {
+            const res = await authFetch('/api/admin/offers', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ offer }),
+            });
+            if (res.ok) {
+              await refreshAdminCatalog();
+              pushToast('success', `Updated homepage offer "${offer.title}"!`);
+            }
+          }}
+          onDeleteOffer={async (id) => {
+            const res = await authFetch(`/api/admin/offers/${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+            });
+            if (res.ok) {
+              await refreshAdminCatalog();
+              pushToast('info', 'Removed homepage offer banner.');
+            }
+          }}
+        />
+      )}
+    </>
+  );
+}
