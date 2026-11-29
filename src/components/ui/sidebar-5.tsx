@@ -67,7 +67,7 @@ export default function Sidebar5({
 
   const isOwner = Boolean(currentUser?.isOwner);
   const displayName = isOwner ? (currentUser?.name || "Jayshri Patil (Owner)") : (currentUser?.name || "Devid");
-  const email = currentUser?.email || "user@kinetix3d.org";
+  const email = currentUser?.email || "user@physica360.org";
   const avatarUrl = currentUser?.avatar || "";
   const initials = displayName
     .split(" ")

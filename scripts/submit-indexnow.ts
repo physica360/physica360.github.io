@@ -4,10 +4,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { initFirebaseAdmin } from '../src/server/firebaseAdmin';
 
+import { SITE_URL as DEFAULT_SITE_URL } from '../src/config/site';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const SITE_URL = (process.env.SITE_URL || 'https://kinetix3d.app').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY?.trim() || '';
 
 function toSlug(input: string): string {

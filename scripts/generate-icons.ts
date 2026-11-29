@@ -103,9 +103,9 @@ async function main() {
   await sharp(buildTileSvg(simpleInner, 512, 0.15)).resize(512, 512).png().toFile(path.join(PUBLIC_DIR, 'icon-512.png'));
   await sharp(buildTileSvg(simpleInner, 512, 0.24)).resize(512, 512).png().toFile(path.join(PUBLIC_DIR, 'icon-maskable-512.png'));
 
-  // 4. public/og-default.jpg (preserve custom brand board image if already present)
+  // 4. public/og-default.jpg (1200x630 Mobius P OG card)
   const defaultOgPath = path.join(PUBLIC_DIR, 'og-default.jpg');
-  if (!fs.existsSync(defaultOgPath)) {
+  {
     const ogSvg = Buffer.from(`
       <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
         <defs>
