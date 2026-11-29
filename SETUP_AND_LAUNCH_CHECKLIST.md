@@ -6,12 +6,12 @@ Follow these steps **in order** before launching KINETIX 3D to your production d
 
 ## 1. Firebase Authentication & Service Account Setup
 1. **Enable Google & Email/Password Sign-In**:
-   - Path: **Firebase Console** (`https://console.firebase.google.com`) → Select project **`massive-option-vlk09`** → **Build** → **Authentication** → **Sign-in method**.
+   - Path: **Firebase Console** (`https://console.firebase.google.com`) → Select project **`physica360`** → **Build** → **Authentication** → **Sign-in method**.
    - Enable **Google** (select a support email) and optionally **Email/Password**.
    - *Why it matters*: All user logins and `/api/me` now require real, email-verified Firebase ID tokens; passwordless/fake logins are disabled.
 2. **Authorize Your Production Domain**:
    - Path: **Firebase Console** → **Authentication** → **Settings** → **Authorized domains** → **Add domain**.
-   - Add your production domain (e.g. `kinetix3d.app` and `www.kinetix3d.app`) plus any staging domain.
+   - Add your production domain (e.g. `physica360.github.io`) plus any staging domain.
    - *Why it matters*: Without this, Google Sign-In throws `auth/unauthorized-domain`.
 3. **Generate Firebase Admin Service Account JSON**:
    - Path: **Firebase Console** → **Project Settings** (gear icon) → **Service accounts** → **Generate new private key** → **Generate key**.
@@ -46,7 +46,7 @@ Set these in your host's Environment Variables / Secrets dashboard (see `.env.ex
    npm install -g firebase-tools
    firebase login
    ```
-2. Deploy `firestore.rules` (configured in `firebase.json` for database `ai-studio-kinetix3d-812ea136-1020-4cee-be10-40c38d7c59d9`):
+2. Deploy `firestore.rules` (configured in `firebase.json` for database `(default)`):
    ```bash
    firebase deploy --only firestore:rules
    ```

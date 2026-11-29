@@ -5,20 +5,17 @@ import { getFirestore } from 'firebase/firestore';
 const env = typeof import.meta !== 'undefined' ? import.meta.env : ({} as Record<string, string>);
 
 const firebaseConfig = {
-  projectId: env.VITE_FIREBASE_PROJECT_ID || 'massive-option-vlk09',
-  appId: env.VITE_FIREBASE_APP_ID || '1:394869344769:web:577a1e19bd20dd42cb0e00',
-  apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyDbY6_lowIZZnG7nMda6N2WMPGnQu7BU1k',
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'massive-option-vlk09.firebaseapp.com',
-  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || 'massive-option-vlk09.firebasestorage.app',
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '394869344769',
+  projectId: env.VITE_FIREBASE_PROJECT_ID || 'physica360',
+  appId: env.VITE_FIREBASE_APP_ID || '1:141365622807:web:b0e14f6d7460065ac84452',
+  apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyAb4Ltydg_DOPLFGweWlxcTrB71DBjT59A',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'physica360.firebaseapp.com',
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || 'physica360.firebasestorage.app',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '141365622807',
 };
-
-const firestoreDatabaseId =
-  env.VITE_FIREBASE_DATABASE_ID || 'ai-studio-kinetix3d-812ea136-1020-4cee-be10-40c38d7c59d9';
 
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app, firestoreDatabaseId);
+export const db = getFirestore(app);
 export const googleProvider = new GoogleAuthProvider();
 
 googleProvider.setCustomParameters({

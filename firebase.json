@@ -1,6 +1,6 @@
 {
   "firestore": {
-    "database": "ai-studio-kinetix3d-812ea136-1020-4cee-be10-40c38d7c59d9",
+    "database": "(default)",
     "rules": "firestore.rules"
   }
 }

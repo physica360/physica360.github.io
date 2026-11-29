@@ -55,21 +55,17 @@ export function initFirebaseAdmin(): {
     const serviceAccount = JSON.parse(decodedJson);
 
     const appletCfg = loadAppletConfig();
-    const databaseId =
-      process.env.VITE_FIREBASE_DATABASE_ID ||
-      appletCfg.firestoreDatabaseId ||
-      '(default)';
 
     cachedApp =
       getApps().length > 0
         ? getApps()[0]
         : initializeApp({
             credential: cert(serviceAccount),
-            projectId: serviceAccount.project_id || appletCfg.projectId,
+            projectId: serviceAccount.project_id || appletCfg.projectId || 'physica360',
           });
 
     cachedAuth = getAuth(cachedApp);
-    cachedDb = databaseId === '(default)' ? getFirestore(cachedApp) : getFirestore(cachedApp, databaseId);
+    cachedDb = getFirestore(cachedApp);
 
     console.log('[KINETIX 3D] Firebase Admin SDK & Firestore initialized.');
     return { app: cachedApp, auth: cachedAuth, db: cachedDb };

@@ -1,12 +1,12 @@
 {
-  "projectId": "massive-option-vlk09",
-  "appId": "1:394869344769:web:577a1e19bd20dd42cb0e00",
-  "apiKey": "AIzaSyDbY6_lowIZZnG7nMda6N2WMPGnQu7BU1k",
-  "authDomain": "massive-option-vlk09.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-kinetix3d-812ea136-1020-4cee-be10-40c38d7c59d9",
-  "storageBucket": "massive-option-vlk09.firebasestorage.app",
-  "messagingSenderId": "394869344769",
+  "projectId": "physica360",
+  "appId": "1:141365622807:web:b0e14f6d7460065ac84452",
+  "apiKey": "AIzaSyAb4Ltydg_DOPLFGweWlxcTrB71DBjT59A",
+  "authDomain": "physica360.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "physica360.firebasestorage.app",
+  "messagingSenderId": "141365622807",
   "measurementId": "",
-  "oAuthClientId": "394869344769-hil850m7bh0kcsgt59aue5k3al7gdpuc.apps.googleusercontent.com",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }
