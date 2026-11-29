@@ -367,6 +367,7 @@ function AppContent() {
         const payload = (await res.json().catch(() => ({}))) as {
           spec?: SimulationSpec;
           error?: string;
+          message?: string;
           cached?: boolean;
         };
 
@@ -376,11 +377,11 @@ function AppContent() {
           } else if (res.status === 402) {
             setShowPricing(true);
           }
-          pushToast(
-            'error',
+          const friendlyMsg =
+            payload.message ||
             payload.error ||
-              `Simulation request failed (${res.status}${res.statusText ? ` ${res.statusText}` : ''}).`
-          );
+            `Simulation request failed (${res.status}${res.statusText ? ` ${res.statusText}` : ''}).`;
+          pushToast(payload.error === 'quality' ? 'info' : 'error', friendlyMsg);
           return;
         }
 

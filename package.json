@@ -13,6 +13,7 @@
     "lint": "tsc --noEmit",
     "seo:check": "tsx scripts/seo-check.ts",
     "migrate": "tsx scripts/migrate-database-json.ts",
+    "cache:purge": "tsx scripts/purge-cache.ts",
     "indexnow": "tsx scripts/submit-indexnow.ts",
     "icons": "tsx scripts/generate-icons.ts"
   },

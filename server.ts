@@ -533,21 +533,33 @@ Break down "${p}" into its authentic physical sub-assemblies:
 ${architecturalDirectives.trim()}
 
 **Strict Output Constraint:**
-Return a complete, valid JSON object matching the schema. Write rich, clean ES6 Three.js sculpting code in \`builderCode\` creating 12 to 30 detailed sculpted sub-elements inside \`root\` (using \`utils.sculptSphere\`, \`utils.createTube\`, \`utils.createLathe\`, \`utils.createMaterial\`, \`utils.createParticleFlow\`) and ending with \`function update(dt, elapsed, params) { ... }\`. Also provide 3 to 5 accurate \`hotspots\`.`;
+Return a complete, valid JSON object matching the schema. Write rich, clean ES6 Three.js sculpting code in \`builderCode\` creating 12 to 30 detailed sculpted sub-elements inside \`root\` (using \`utils.sculptSphere\`, \`utils.createTube\`, \`utils.createLathe\`, \`utils.createMaterial\`, \`utils.createParticleFlow\`) and ending with \`function update(dt, elapsed, params) { ... }\`. Also provide 3 to 5 accurate \`hotspots\`.
+Every named part must be a separate mesh with a fitting shape (pulley = cylinder/torus with rope as a tube, frame = boxes, weight = box/cylinder). Never replace a part with a plain sphere.`;
 }
 
-const MODEL_CASCADE: Array<{
+const DEFAULT_GEMINI_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.7-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+];
+
+function getConfiguredModelCascade(): Array<{
   model: string;
   useThinking: boolean;
   useSchema: boolean;
-}> = [
-  { model: 'gemini-2.5-flash', useThinking: false, useSchema: true },
-  { model: 'gemini-3.6-flash', useThinking: false, useSchema: true },
-  { model: 'gemini-3.7-flash', useThinking: false, useSchema: true },
-  { model: 'gemini-4-hydrogen', useThinking: false, useSchema: true },
-  { model: 'gemini-3.5-flash-lite', useThinking: false, useSchema: true },
-  { model: 'gemma-4-31b-it', useThinking: false, useSchema: false },
-];
+}> {
+  const raw = (process.env.GEMINI_MODELS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const list = raw.length > 0 ? raw : DEFAULT_GEMINI_MODELS;
+  return list.map((model) => ({
+    model,
+    useThinking: false,
+    useSchema: !model.startsWith('gemma-'),
+  }));
+}
 
 async function researchSubjectWithWebSearch(ai: GoogleGenAI, prompt: string): Promise<string> {
   const searchPrompt = `You are a Principal Scientific & Mechanical Illustrator. Use Google Search to research the real-world physical appearance, anatomy, engineering components, proportions, silhouettes, colors, and surface textures of: "${prompt}".
@@ -558,7 +570,7 @@ List a precise 12-to-20 part 3D sculptural breakdown so a Three.js artist can bu
 3. Realistic material palette (hex colors, roughness, metalness, translucency; NO giant white glowing spheres!).
 4. Dynamic motion/kinematics (how parts should animate in update(dt, elapsed, params)).`;
 
-  const searchModels = ['gemini-2.5-flash', 'gemini-3.6-flash'];
+  const searchModels = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
   for (const m of searchModels) {
     try {
       const searchCall = ai.models.generateContent({
@@ -569,22 +581,121 @@ List a precise 12-to-20 part 3D sculptural breakdown so a Three.js artist can bu
         },
       });
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Web search timeout')), 9000)
+        setTimeout(() => reject(new Error('Web search timeout')), 5500)
       );
       const res = await Promise.race([searchCall, timeoutPromise]);
       const notes = (res.text ?? '').trim();
       if (notes.length > 80) {
-        console.log(`[KINETIX 3D Web Research] Grounded "${prompt}" via ${m} (${notes.length} chars).`);
+        console.log(`[Physica360 Web Research] Grounded "${prompt}" via ${m} (${notes.length} chars).`);
         return notes.slice(0, 3200);
       }
-    } catch (e: any) {
-      console.warn(`[KINETIX 3D Web Research] ${m} search skipped:`, e?.message || e);
+    } catch (e: unknown) {
+      const details = extractApiErrorDetails(e);
+      console.warn(`[Physica360 Web Research] ${m} skipped (${details.httpStatus}): ${details.message}`);
     }
   }
   return '';
 }
 
-function validateGeneratedScenePayload(rawText: string): { valid: boolean; reason?: string } {
+function evaluateBuilderQuality(code: string): {
+  ok: boolean;
+  score: number;
+  meshCount: number;
+  geometryTypes: number;
+  reason?: string;
+} {
+  const trimmed = code.trim();
+  if (trimmed.length < 800) {
+    return {
+      ok: false,
+      score: Math.round((trimmed.length / 800) * 30),
+      meshCount: 0,
+      geometryTypes: 0,
+      reason: `builderCode too short (${trimmed.length} < 800 chars)`,
+    };
+  }
+
+  try {
+    new Function(
+      'THREE',
+      'root',
+      'params',
+      'utils',
+      `${trimmed}\nreturn typeof update === "function" ? update : null;`
+    );
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      score: 0,
+      meshCount: 0,
+      geometryTypes: 0,
+      reason: err instanceof Error ? err.message : 'Invalid JS syntax',
+    };
+  }
+
+  const meshMatches =
+    trimmed.match(
+      /new\s+THREE\.Mesh\b|utils\.(?:sculptSphere|createTube|createLathe|createHelix|createParticleFlow)\b/g
+    ) || [];
+  const meshCount = meshMatches.length;
+
+  const geomPatterns = [
+    /\bBoxGeometry\b/,
+    /\bCylinderGeometry\b/,
+    /\bSphereGeometry\b/,
+    /\bTorusGeometry\b/,
+    /\bConeGeometry\b/,
+    /\bTubeGeometry\b/,
+    /\bLatheGeometry\b/,
+    /\bExtrudeGeometry\b/,
+    /\bPlaneGeometry\b/,
+    /\bRingGeometry\b/,
+    /\bIcosahedronGeometry\b/,
+    /\bOctahedronGeometry\b/,
+    /\bTorusKnotGeometry\b/,
+    /utils\.sculptSphere\b/,
+    /utils\.createTube\b/,
+    /utils\.createLathe\b/,
+    /utils\.createHelix\b/,
+  ];
+  const geometryTypes = geomPatterns.filter((rx) => rx.test(trimmed)).length;
+
+  const sphereMatches =
+    trimmed.match(/\bSphereGeometry\b|utils\.sculptSphere\b/g) || [];
+  const sphereCount = sphereMatches.length;
+  const mainlySingleSphere =
+    (meshCount <= 2 && sphereCount >= 1) ||
+    (sphereCount >= Math.max(1, meshCount - 1) && geometryTypes < 3);
+
+  const hasUpdate = /function\s+update\s*\(/.test(trimmed);
+  const score = Math.min(
+    100,
+    Math.round(
+      Math.min(35, (trimmed.length / 2500) * 35) +
+        Math.min(35, meshCount * 3.5) +
+        Math.min(20, geometryTypes * 5) +
+        (hasUpdate ? 10 : 0)
+    )
+  );
+
+  if (meshCount < 5 || geometryTypes < 3 || mainlySingleSphere) {
+    return {
+      ok: false,
+      score,
+      meshCount,
+      geometryTypes,
+      reason: `Quality gate failed (chars=${trimmed.length}, meshes=${meshCount}, geomTypes=${geometryTypes}, spheres=${sphereCount})`,
+    };
+  }
+
+  return { ok: true, score, meshCount, geometryTypes };
+}
+
+function validateGeneratedScenePayload(rawText: string): {
+  valid: boolean;
+  qualityScore: number;
+  reason?: string;
+} {
   try {
     const cleaned = rawText
       .trim()
@@ -594,22 +705,25 @@ function validateGeneratedScenePayload(rawText: string): { valid: boolean; reaso
     const firstBrace = cleaned.indexOf('{');
     const lastBrace = cleaned.lastIndexOf('}');
     if (firstBrace === -1 || lastBrace <= firstBrace) {
-      return { valid: false, reason: 'No JSON object found' };
+      return { valid: false, qualityScore: 0, reason: 'No JSON object found' };
     }
     const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
     const code = typeof parsed.builderCode === 'string' ? parsed.builderCode.trim() : '';
-    const parts = Array.isArray(parsed.parts) ? parsed.parts : [];
-    if (code.length >= 260) {
-      // Syntax check ES6 Three.js builderCode before accepting
-      new Function('THREE', 'root', 'params', 'utils', `${code}\nreturn typeof update === "function" ? update : null;`);
-      return { valid: true };
+    const quality = evaluateBuilderQuality(code);
+    if (quality.ok) {
+      return { valid: true, qualityScore: quality.score };
     }
-    if (parts.length >= 8) {
-      return { valid: true };
-    }
-    return { valid: false, reason: `Insufficient geometry detail (builderCode=${code.length}, parts=${parts.length})` };
-  } catch (err: any) {
-    return { valid: false, reason: err?.message || 'Invalid JSON or JS syntax' };
+    return {
+      valid: false,
+      qualityScore: quality.score,
+      reason: quality.reason,
+    };
+  } catch (err: unknown) {
+    return {
+      valid: false,
+      qualityScore: 0,
+      reason: err instanceof Error ? err.message : 'Invalid JSON or JS syntax',
+    };
   }
 }
 
@@ -617,16 +731,23 @@ async function generateWithRetry(ai: GoogleGenAI, prompt: string) {
   let lastError: unknown;
   const webResearchNotes = await researchSubjectWithWebSearch(ai, prompt);
   const basePrompt = expandUserPromptFor3DArchitect(prompt);
+  const fittingPrimitiveRule =
+    'Every named part must be a separate mesh with a fitting shape (pulley = cylinder/torus with rope as a tube, frame = boxes, weight = box/cylinder). Never replace a part with a plain sphere.';
   const detailedArchitecturalPrompt = webResearchNotes
-    ? `${basePrompt}\n\n**WEB VISUAL RESEARCH & REAL-WORLD ANATOMY REFERENCE:**\n${webResearchNotes}\n\n**CRITICAL QUALITY RULES:**\n- Build EVERY part listed in the web visual research inside \`builderCode\` (at least 12 distinct sculpted meshes/tubes/lathes in \`root\`).\n- NEVER create a single glowing white sphere! Keep \`emissiveIntensity\` <= 0.75 for organs, plants, and machines so bloom never washes out the silhouette.\n- Center the model cleanly around \`y = 2.5\` with total bounding size ~4-6 units.`
-    : `${basePrompt}\n\n**CRITICAL QUALITY RULES:**\n- Build at least 12 distinct sculpted meshes/tubes/lathes in \`builderCode\`. NEVER output a single glowing sphere or 3 primitive boxes.`;
+    ? `${basePrompt}\n\n**WEB VISUAL RESEARCH & REAL-WORLD ANATOMY REFERENCE:**\n${webResearchNotes}\n\n**CRITICAL QUALITY RULES:**\n- Build EVERY part listed in the web visual research inside \`builderCode\` (at least 12 distinct sculpted meshes/tubes/lathes in \`root\`).\n- ${fittingPrimitiveRule}\n- NEVER create a single glowing white sphere! Keep \`emissiveIntensity\` <= 0.75 for organs, plants, and machines so bloom never washes out the silhouette.\n- Center the model cleanly around \`y = 2.5\` with total bounding size ~4-6 units.`
+    : `${basePrompt}\n\n**CRITICAL QUALITY RULES:**\n- Build at least 12 distinct sculpted meshes/tubes/lathes in \`builderCode\`.\n- ${fittingPrimitiveRule}`;
 
-  for (const candidate of MODEL_CASCADE) {
+  const cascade = getConfiguredModelCascade();
+  for (const candidate of cascade) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
+        const retryBoost =
+          attempt === 1
+            ? '\n\nIMPORTANT RETRY INSTRUCTION: Build every named part from fitting primitives; never use a single sphere as a placeholder.'
+            : '';
         const promptText = candidate.useSchema
-          ? detailedArchitecturalPrompt
-          : `${SYSTEM_INSTRUCTION}\n\n${detailedArchitecturalPrompt}\n\nIMPORTANT: Return ONLY raw valid JSON (no markdown fences) containing keys: title, subtitle, category, explanation, funFact, equations (array of {label,formula,description}), controls (array of {key,label,unit,min,max,step,defaultValue}), hotspots (array of {id,number,label,role,description,position:[x,y,z],cameraPos:[x,y,z],lookAt:[x,y,z]}), cameraDistance (12), cameraHeight (5), showGrid (true), showStars (true), accentHex, secondaryHex, builderCode (ES6 Three.js string).`;
+          ? `${detailedArchitecturalPrompt}${retryBoost}`
+          : `${SYSTEM_INSTRUCTION}\n\n${detailedArchitecturalPrompt}${retryBoost}\n\nIMPORTANT: Return ONLY raw valid JSON (no markdown fences) containing keys: title, subtitle, category, explanation, funFact, equations (array of {label,formula,description}), controls (array of {key,label,unit,min,max,step,defaultValue}), hotspots (array of {id,number,label,role,description,position:[x,y,z],cameraPos:[x,y,z],lookAt:[x,y,z]}), cameraDistance (12), cameraHeight (5), showGrid (true), showStars (true), accentHex, secondaryHex, builderCode (ES6 Three.js string).`;
 
         const callPromise = ai.models.generateContent({
           model: candidate.model,
@@ -650,35 +771,36 @@ async function generateWithRetry(ai: GoogleGenAI, prompt: string) {
         });
 
         const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(Object.assign(new Error(`${candidate.model} request timed out after 22s`), { status: 503 })), 22000)
+          setTimeout(
+            () => reject(Object.assign(new Error(`${candidate.model} request timed out after 14s`), { status: 503 })),
+            14000
+          )
         );
 
         const response = await Promise.race([callPromise, timeoutPromise]);
         const check = validateGeneratedScenePayload(response.text ?? '');
         if (!check.valid) {
-          console.warn(`[KINETIX 3D] ${candidate.model} produced weak/invalid scene (${check.reason}); retrying/cascading...`);
-          lastError = new Error(check.reason || 'Invalid generated 3D scene');
+          console.warn(
+            `[Physica360 AI] ${candidate.model} attempt ${attempt + 1} failed quality gate (${check.reason}); ${attempt === 0 ? 'retrying with primitive instruction' : 'cascading to next model'}.`
+          );
+          lastError = new Error(check.reason || 'Quality gate failed');
           continue;
         }
-        return { response, modelUsed: candidate.model };
+        return { response, modelUsed: candidate.model, qualityScore: check.qualityScore };
       } catch (err: unknown) {
         lastError = err;
         const details = extractApiErrorDetails(err);
+        console.warn(
+          `[Physica360 AI] ${candidate.model} failed (HTTP ${details.httpStatus}): ${details.message}`
+        );
         if (details.httpStatus === 401 || details.httpStatus === 403) {
           throw err;
         }
-        if (details.httpStatus === 400) {
-          console.warn(`[KINETIX 3D] ${candidate.model} returned 400; cascading...`);
-          break;
-        }
-        if (details.httpStatus === 429 || details.httpStatus === 404 || details.httpStatus === 503) {
-          console.warn(
-            `[KINETIX 3D] ${candidate.model} returned ${details.httpStatus}; cascading to next model...`
-          );
+        if (details.httpStatus === 400 || details.httpStatus === 429 || details.httpStatus === 404 || details.httpStatus === 503) {
           break;
         }
         if (attempt === 0) {
-          await new Promise((r) => setTimeout(r, 500));
+          await new Promise((r) => setTimeout(r, 350));
         }
       }
     }
@@ -1615,24 +1737,26 @@ function synthesizeProceduralFallback(prompt: string) {
       return;
     }
 
-    // SMART CACHE (v3) in Firestore: Cache hits consume ZERO credits
-    const cacheKey = `v3:${normalizePrompt(prompt)}`;
+    // SMART CACHE (v4) in Firestore: Cache hits consume ZERO credits & must pass quality gate
+    const cacheKey = `v4:${normalizePrompt(prompt)}`;
     const cacheDocId = Buffer.from(cacheKey).toString('base64url').slice(0, 120);
     if (firestoreDb) {
       try {
         const cacheSnap = await firestoreDb.collection('simCache').doc(cacheDocId).get();
-        const cachedSpec = cacheSnap.exists ? cacheSnap.data()?.spec : null;
-        const hasQualityGeometry =
-          cachedSpec &&
-          ((typeof cachedSpec.generatedCode === 'string' && cachedSpec.generatedCode.trim().length >= 260) ||
-            (Array.isArray(cachedSpec.proceduralBlueprint?.parts) && cachedSpec.proceduralBlueprint.parts.length >= 8));
-        if (hasQualityGeometry) {
-          console.log(`[KINETIX 3D Cache] Zero credits used! Serving "${prompt}" from Firestore cache.`);
+        const cacheData = cacheSnap.exists ? cacheSnap.data() : null;
+        const cachedSpec = cacheData?.spec ?? null;
+        const cachedModel = typeof cacheData?.modelUsed === 'string' ? cacheData.modelUsed : '';
+        const qualityCheck =
+          cachedSpec && typeof cachedSpec.generatedCode === 'string'
+            ? evaluateBuilderQuality(cachedSpec.generatedCode)
+            : { ok: false };
+        if (cachedSpec && cachedModel !== 'gemini-3.5-flash-lite' && qualityCheck.ok) {
+          console.log(`[Physica360 Cache] Zero credits used! Serving "${prompt}" from Firestore v4 cache (${cachedModel}).`);
           res.json({ spec: cachedSpec, cached: true });
           return;
         }
       } catch (cacheReadErr) {
-        console.warn('[KINETIX 3D Cache] Firestore read error:', cacheReadErr);
+        console.warn('[Physica360 Cache] Firestore read error:', cacheReadErr);
       }
     }
 
@@ -1650,10 +1774,15 @@ function synthesizeProceduralFallback(prompt: string) {
 
     const ai = getGeminiClient();
     let spec: any = null;
+    let modelUsed = '';
+    let qualityScore = 0;
 
     if (ai) {
       try {
-        const { response, modelUsed } = await generateWithRetry(ai, prompt);
+        const result = await generateWithRetry(ai, prompt);
+        const response = result.response;
+        modelUsed = result.modelUsed;
+        qualityScore = result.qualityScore;
         let rawText = (response.text ?? '')
           .trim()
           .replace(/^```(?:json)?\s*/i, '')
@@ -1816,23 +1945,36 @@ function synthesizeProceduralFallback(prompt: string) {
             sourcePrompt: prompt,
           };
         }
-      } catch (geminiErr: any) {
-        console.warn('[Gemini AI Synthesis Error, using scientific procedural synthesizer]:', geminiErr?.message || geminiErr);
+      } catch (geminiErr: unknown) {
+        const details = extractApiErrorDetails(geminiErr);
+        console.warn(`[Physica360 AI] Synthesis failed (${details.httpStatus}): ${details.message}`);
       }
     }
 
-    let usedFallback = false;
-    if (!spec) {
-      usedFallback = true;
-      spec = synthesizeProceduralFallback(prompt);
+    const finalQuality =
+      spec && typeof spec.generatedCode === 'string'
+        ? evaluateBuilderQuality(spec.generatedCode)
+        : { ok: false, score: 0, reason: 'No generated model' };
+
+    if (!spec || modelUsed === 'gemini-3.5-flash-lite' || !finalQuality.ok) {
+      console.warn(
+        `[Physica360 AI] Rejecting response for "${prompt}" (model=${modelUsed || 'none'}, quality=${finalQuality.score}, ok=${finalQuality.ok})`
+      );
+      res.status(503).json({
+        error: 'quality',
+        message: 'The AI is busy right now. Please try again in a minute.',
+      });
+      return;
     }
 
-    // Store ONLY genuine AI blueprints in Firestore simCache & transactionally decrement user credits
-    if (!usedFallback && firestoreDb) {
+    // Store ONLY verified high-quality AI blueprints in Firestore simCache & transactionally decrement user credits
+    if (firestoreDb) {
       try {
         await firestoreDb.collection('simCache').doc(cacheDocId).set({
           cacheKey,
           spec,
+          modelUsed,
+          qualityScore: qualityScore || finalQuality.score,
           updatedAt: new Date().toISOString(),
         }, { merge: true });
       } catch (cacheErr) {
@@ -1854,7 +1996,7 @@ function synthesizeProceduralFallback(prompt: string) {
       }
     }
 
-    res.json({ spec, cached: false, fallback: usedFallback });
+    res.json({ spec, cached: false, fallback: false, modelUsed, qualityScore: finalQuality.score });
     } catch (err: unknown) {
       const details = extractApiErrorDetails(err);
       console.error('[KINETIX 3D /api/simulate] Error:', details.message);
