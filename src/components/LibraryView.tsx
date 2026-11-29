@@ -27,6 +27,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { PRESET_SHOWCASE } from '../data/presets';
+import { toSlug } from '../config/site';
 import type { UserProfile } from '../services/authService';
 import type { SavedModelRecord, SimulationSpec } from '../types/simulation';
 import GooeyNav from './ui/GooeyNav';
@@ -500,6 +501,12 @@ export function LibraryView({
                 item.spec.controls.forEach((c) => {
                   defaultParams[c.key] = c.defaultValue;
                 });
+                const modelHref = `/model/${toSlug(item.spec.id)}`;
+                const handleOpenModel = (e: React.MouseEvent<HTMLAnchorElement>) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  onLaunchSandbox(item.spec, defaultParams);
+                };
                 return (
                   <SpotlightTiltCard
                     key={item.spec.id}
@@ -507,9 +514,10 @@ export function LibraryView({
                   >
                     <div>
                       {/* Thumbnail */}
-                      <div
-                        onClick={() => onLaunchSandbox(item.spec, defaultParams)}
-                        className="relative h-48 w-full overflow-hidden bg-[#06060C] cursor-pointer"
+                      <a
+                        href={modelHref}
+                        onClick={handleOpenModel}
+                        className="relative block h-48 w-full overflow-hidden bg-[#06060C] cursor-pointer"
                       >
                         <img
                           src={item.thumbnail}
@@ -525,7 +533,7 @@ export function LibraryView({
                         <span className="absolute right-3 top-3 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] text-emerald-300 backdrop-blur-md">
                           WebGL2 · 60fps
                         </span>
-                      </div>
+                      </a>
 
                       {/* Body */}
                       <div className="p-5">
@@ -534,7 +542,9 @@ export function LibraryView({
                           <span className="shrink-0 text-violet-300">{item.gradeLevel}</span>
                         </div>
                         <h3 className="mt-1.5 text-lg font-semibold tracking-tight text-white group-hover:text-violet-200 transition-colors">
-                          {item.spec.title}
+                          <a href={modelHref} onClick={handleOpenModel} className="hover:underline">
+                            {item.spec.title}
+                          </a>
                         </h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-[#A1A1AA] line-clamp-2">
                           {item.spec.subtitle}
@@ -559,14 +569,14 @@ export function LibraryView({
 
                     {/* Footer Actions */}
                     <div className="flex items-center gap-2 border-t border-white/10 bg-[#08080F] px-5 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => onLaunchSandbox(item.spec, defaultParams)}
+                      <a
+                        href={modelHref}
+                        onClick={handleOpenModel}
                         className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] px-3.5 py-2 text-xs font-medium text-white hover:bg-violet-600 transition-colors cursor-pointer"
                       >
                         <span>Open 3D Simulation</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
-                      </button>
+                      </a>
                       <button
                         type="button"
                         onClick={() =>

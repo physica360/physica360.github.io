@@ -10,7 +10,7 @@
     "keyEquation": "CO = HR × SV · ΔP = Q × R",
     "domainNote": "4-Chamber Hemodynamics & Cardiac Cycle",
     "gradeLevel": "Grades 8–12 & Pre-Med",
-    "ogImagePath": "/og/models/human-heart-anatomy.jpg"
+    "ogImagePath": "/og/human-heart-anatomy.jpg"
   },
   {
     "id": "preset-human-lungs",
@@ -23,7 +23,7 @@
     "keyEquation": "V_E = RR × V_T · pO2 = 104 mmHg",
     "domainNote": "3-Lobe Pulmonary System & Bronchial Tree",
     "gradeLevel": "Grades 8–12 & Pre-Med",
-    "ogImagePath": "/og/models/human-lungs-respiratory-system.jpg"
+    "ogImagePath": "/og/human-lungs-respiratory-system.jpg"
   },
   {
     "id": "preset-human-brain",
@@ -36,7 +36,7 @@
     "keyEquation": "f_EEG = 40 Hz (γ) · I_synapse = g(V - E_rev)",
     "domainNote": "Neuroanatomy & Synaptic Electrophysiology",
     "gradeLevel": "Medical & Neuroscience",
-    "ogImagePath": "/og/models/human-brain-synaptic-cortex.jpg"
+    "ogImagePath": "/og/human-brain-synaptic-cortex.jpg"
   },
   {
     "id": "preset-newtons-cradle",
@@ -49,7 +49,7 @@
     "keyEquation": "p = m1·v1 + m2·v2 · E_k = ½mv²",
     "domainNote": "Newtonian Momentum Transfer & Collision Mechanics",
     "gradeLevel": "Grades 6–12 & AP Physics",
-    "ogImagePath": "/og/models/newton-s-collision-cradle.jpg"
+    "ogImagePath": "/og/newton-s-collision-cradle.jpg"
   },
   {
     "id": "preset-earth-magnetosphere",
@@ -62,7 +62,7 @@
     "keyEquation": "F = q(v × B) · r_mp ∝ (B₀² / ρv²)^(1/6)",
     "domainNote": "Dipole Field & Solar Wind Bow Shock",
     "gradeLevel": "Grades 7–12",
-    "ogImagePath": "/og/models/earth-s-magnetic-shield.jpg"
+    "ogImagePath": "/og/earth-s-magnetic-shield.jpg"
   },
   {
     "id": "preset-rocket-launch",
@@ -75,7 +75,7 @@
     "keyEquation": "F_net = F_thrust − m(t)g − ½ρC_dAv²",
     "domainNote": "Tsiolkovsky Variable-Mass Liftoff",
     "gradeLevel": "Grades 6–12",
-    "ogImagePath": "/og/models/space-rocket-launch.jpg"
+    "ogImagePath": "/og/space-rocket-launch.jpg"
   },
   {
     "id": "preset-volcanic-eruption",
@@ -88,7 +88,7 @@
     "keyEquation": "v_vent = √(2 ΔP / ρ_magma)",
     "domainNote": "Pyroclastic Ballistics & Ash Plume",
     "gradeLevel": "Grades 5–11",
-    "ogImagePath": "/og/models/volcanic-eruption.jpg"
+    "ogImagePath": "/og/volcanic-eruption.jpg"
   },
   {
     "id": "preset-planet-mars",
@@ -101,7 +101,7 @@
     "keyEquation": "g_Mars = GM / R² ≈ 3.72 m/s²",
     "domainNote": "Martian Rotation, Moons & Polar Caps",
     "gradeLevel": "Grades 5–12",
-    "ogImagePath": "/og/models/planet-mars-explorer.jpg"
+    "ogImagePath": "/og/planet-mars-explorer.jpg"
   },
   {
     "id": "preset-dna-helix",
@@ -114,7 +114,7 @@
     "keyEquation": "A=T (2 H-bonds) · G≡C (3 H-bonds)",
     "domainNote": "Molecular Double-Helix Biophysics",
     "gradeLevel": "Grades 7–12",
-    "ogImagePath": "/og/models/dna-double-helix.jpg"
+    "ogImagePath": "/og/dna-double-helix.jpg"
   },
   {
     "id": "preset-wind-turbine",
@@ -127,7 +127,7 @@
     "keyEquation": "P = ½ ρ A v³ C_p  (C_p ≤ 59.3%)",
     "domainNote": "Aerodynamic Lift & Betz Power Limit",
     "gradeLevel": "Grades 7–12",
-    "ogImagePath": "/og/models/wind-turbine-aerodynamics.jpg"
+    "ogImagePath": "/og/wind-turbine-aerodynamics.jpg"
   },
   {
     "id": "preset-orbital-slingshot",
@@ -140,7 +140,7 @@
     "keyEquation": "F = −G(m₁m₂ / r²) r̂",
     "domainNote": "Velocity Verlet N-Body Gravity Assist",
     "gradeLevel": "Grades 8–12",
-    "ogImagePath": "/og/models/gravitational-slingshot.jpg"
+    "ogImagePath": "/og/gravitational-slingshot.jpg"
   },
   {
     "id": "preset-double-pendulum",
@@ -153,7 +153,7 @@
     "keyEquation": "d/dt(∂L/∂θ̇ᵢ) − ∂L/∂θᵢ = 0",
     "domainNote": "Lagrangian RK4 Chaos Theory",
     "gradeLevel": "Grades 8–12",
-    "ogImagePath": "/og/models/chaotic-double-pendulum.jpg"
+    "ogImagePath": "/og/chaotic-double-pendulum.jpg"
   },
   {
     "id": "preset-prism-dispersion",
@@ -166,7 +166,7 @@
     "keyEquation": "n₁ sin(θ₁) = n₂(λ) sin(θ₂)",
     "domainNote": "Snell Law & Rainbow Spectral Dispersion",
     "gradeLevel": "Grades 6–12",
-    "ogImagePath": "/og/models/optical-prism-rainbow.jpg"
+    "ogImagePath": "/og/optical-prism-rainbow.jpg"
   },
   {
     "id": "preset-ideal-gas",
@@ -179,7 +179,7 @@
     "keyEquation": "P V = n R T",
     "domainNote": "Kinetic Gas Theory & Piston Pressure",
     "gradeLevel": "Grades 7–12",
-    "ogImagePath": "/og/models/ideal-gas-pressure-lab.jpg"
+    "ogImagePath": "/og/ideal-gas-pressure-lab.jpg"
   },
   {
     "id": "preset-conveyor-optics",
@@ -192,7 +192,7 @@
     "keyEquation": "J = F_p Δt = m Δv",
     "domainNote": "Optical Sensor Automation & Impulse",
     "gradeLevel": "Grades 6–12",
-    "ogImagePath": "/og/models/optical-conveyor-sorter.jpg"
+    "ogImagePath": "/og/optical-conveyor-sorter.jpg"
   },
   {
     "id": "preset-lorentz-cyclotron",
@@ -205,7 +205,7 @@
     "keyEquation": "F = q(E + v × B)",
     "domainNote": "Magnetic Confinement & Larmor Spirals",
     "gradeLevel": "Grades 9–12",
-    "ogImagePath": "/og/models/lorentz-magnetic-trap.jpg"
+    "ogImagePath": "/og/lorentz-magnetic-trap.jpg"
   },
   {
     "id": "preset-black-hole",
@@ -218,7 +218,7 @@
     "keyEquation": "r_s = 2GM / c² · δ = 1/[γ(1 - β cos θ)]",
     "domainNote": "General Relativistic Lensing & Accretion",
     "gradeLevel": "Grades 9–12 & Astrophysics",
-    "ogImagePath": "/og/models/supermassive-black-hole.jpg"
+    "ogImagePath": "/og/supermassive-black-hole.jpg"
   },
   {
     "id": "preset-electromagnet",
@@ -231,7 +231,7 @@
     "keyEquation": "B = μ₀ · n · I",
     "domainNote": "Solenoid Magnetic Induction & Lifting Force",
     "gradeLevel": "Grades 6–12 & Physics",
-    "ogImagePath": "/og/models/electromagnet.jpg"
+    "ogImagePath": "/og/electromagnet.jpg"
   },
   {
     "id": "preset-solar-system",
@@ -244,7 +244,7 @@
     "keyEquation": "T² = (4π² / GM) a³",
     "domainNote": "Keplerian Planetary Motion & Brass Orrery",
     "gradeLevel": "Grades 5–12",
-    "ogImagePath": "/og/models/solar-system-orrery.jpg"
+    "ogImagePath": "/og/solar-system-orrery.jpg"
   },
   {
     "id": "preset-tesla-coil",
@@ -257,7 +257,7 @@
     "keyEquation": "f₀ = 1 / (2π√LC) · V₂ = V₁√(L₂/L₁)",
     "domainNote": "Resonant Air-Core Plasma Discharge",
     "gradeLevel": "Grades 8–12 & EE",
-    "ogImagePath": "/og/models/tesla-coil.jpg"
+    "ogImagePath": "/og/tesla-coil.jpg"
   },
   {
     "id": "preset-van-de-graaff",
@@ -270,7 +270,7 @@
     "keyEquation": "V = Q / (4πε₀R) · E_break ≈ 3 MV/m",
     "domainNote": "Electrostatic Belt Charge Accumulation",
     "gradeLevel": "Grades 7–12",
-    "ogImagePath": "/og/models/van-de-graaff-generator.jpg"
+    "ogImagePath": "/og/van-de-graaff-generator.jpg"
   },
   {
     "id": "preset-simple-pendulum",
@@ -283,7 +283,7 @@
     "keyEquation": "T = 2π √(L / g)",
     "domainNote": "Isochronism & Energy Conservation",
     "gradeLevel": "Grades 6–12",
-    "ogImagePath": "/og/models/simple-pendulum.jpg"
+    "ogImagePath": "/og/simple-pendulum.jpg"
   },
   {
     "id": "preset-hydraulic-press",
@@ -296,7 +296,7 @@
     "keyEquation": "F₁ / A₁ = F₂ / A₂ · P = F / A",
     "domainNote": "Incompressible Fluid Force Multiplication",
     "gradeLevel": "Grades 7–12 & Engineering",
-    "ogImagePath": "/og/models/hydraulic-press-pascal-s-law.jpg"
+    "ogImagePath": "/og/hydraulic-press-pascal-s-law.jpg"
   },
   {
     "id": "preset-dc-motor",
@@ -309,7 +309,7 @@
     "keyEquation": "τ = N · I · A · B · sin θ",
     "domainNote": "Split-Ring Commutator & Armature Torque",
     "gradeLevel": "Grades 8–12 & Physics",
-    "ogImagePath": "/og/models/dc-electric-motor.jpg"
+    "ogImagePath": "/og/dc-electric-motor.jpg"
   },
   {
     "id": "preset-periscope",
@@ -322,7 +322,7 @@
     "keyEquation": "θ_incident = θ_reflected = 45°",
     "domainNote": "Dual-Mirror Optical Folding Path",
     "gradeLevel": "Grades 5–10",
-    "ogImagePath": "/og/models/periscope-reflection-of-light.jpg"
+    "ogImagePath": "/og/periscope-reflection-of-light.jpg"
   },
   {
     "id": "preset-laser-alarm",
@@ -335,7 +335,7 @@
     "keyEquation": "I_photo = R · P_laser · θ_i = θ_r",
     "domainNote": "Laser Beam Path & Intruder Photodiode Trigger",
     "gradeLevel": "Grades 6–12",
-    "ogImagePath": "/og/models/laser-security-alarm-system.jpg"
+    "ogImagePath": "/og/laser-security-alarm-system.jpg"
   },
   {
     "id": "preset-maglev-train",
@@ -348,7 +348,7 @@
     "keyEquation": "F_mag = (B² · A) / (2μ₀)",
     "domainNote": "Meissner Levitation & Linear Propulsion",
     "gradeLevel": "Grades 8–12 & Engineering",
-    "ogImagePath": "/og/models/maglev-train-magnetic-levitation.jpg"
+    "ogImagePath": "/og/maglev-train-magnetic-levitation.jpg"
   },
   {
     "id": "preset-bohr-atom",
@@ -361,7 +361,7 @@
     "keyEquation": "E_n = -13.6 / n² eV · L = nℏ",
     "domainNote": "Quantized Electron Energy Levels K/L/M",
     "gradeLevel": "Grades 7–12 & Chemistry",
-    "ogImagePath": "/og/models/bohr-atomic-model.jpg"
+    "ogImagePath": "/og/bohr-atomic-model.jpg"
   },
   {
     "id": "preset-human-eye",
@@ -374,7 +374,7 @@
     "keyEquation": "1/f = (n - 1)(1/R₁ - 1/R₂) · ~59 D",
     "domainNote": "Corneal Refraction, Iris Dilation & Retinal Focus",
     "gradeLevel": "Grades 7–12 & Pre-Med",
-    "ogImagePath": "/og/models/human-eye-refraction-and-vision.jpg"
+    "ogImagePath": "/og/human-eye-refraction-and-vision.jpg"
   },
   {
     "id": "preset-water-cycle",
@@ -387,7 +387,7 @@
     "keyEquation": "P = E + Q + ΔS · L_v = 2260 kJ/kg",
     "domainNote": "Evaporation, Condensation & Precipitation",
     "gradeLevel": "Grades 4–10",
-    "ogImagePath": "/og/models/water-cycle-model.jpg"
+    "ogImagePath": "/og/water-cycle-model.jpg"
   },
   {
     "id": "preset-tokamak-fusion",
@@ -400,7 +400,7 @@
     "keyEquation": "n · T · τ_E ≥ 3×10²¹ keV·s/m³",
     "domainNote": "Toroidal Confinement & D-T Fusion Plasma",
     "gradeLevel": "Grades 9–12 & Nuclear Physics",
-    "ogImagePath": "/og/models/tokamak-fusion-reactor-iter.jpg"
+    "ogImagePath": "/og/tokamak-fusion-reactor-iter.jpg"
   },
   {
     "id": "preset-quantum-computer",
@@ -413,7 +413,7 @@
     "keyEquation": "|ψ⟩ = α|0⟩ + β|1⟩ · H = 4E_C(n-n_g)² - E_J cos φ",
     "domainNote": "Gold Dilution Refrigerator & Transmon Qubits",
     "gradeLevel": "Grades 10–12 & CS",
-    "ogImagePath": "/og/models/superconducting-quantum-computer.jpg"
+    "ogImagePath": "/og/superconducting-quantum-computer.jpg"
   },
   {
     "id": "preset-jet-engine",
@@ -426,7 +426,7 @@
     "keyEquation": "F_net = ṁ(v_exit - v₀) · η = 1 - r_p^(-(γ-1)/γ)",
     "domainNote": "Cutaway Fan, Compressor, Combustor & Exhaust",
     "gradeLevel": "Grades 9–12 & Aerospace",
-    "ogImagePath": "/og/models/turbofan-jet-engine.jpg"
+    "ogImagePath": "/og/turbofan-jet-engine.jpg"
   },
   {
     "id": "preset-steam-engine",
@@ -439,6 +439,6 @@
     "keyEquation": "W = ∮ P dV · η_Carnot = 1 - T_c / T_h",
     "domainNote": "Reciprocating Piston & Spoked Flywheel",
     "gradeLevel": "Grades 7–12",
-    "ogImagePath": "/og/models/steam-engine-piston-flywheel.jpg"
+    "ogImagePath": "/og/steam-engine-piston-flywheel.jpg"
   }
 ]

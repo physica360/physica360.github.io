@@ -36,6 +36,7 @@ import {
 import { PRESET_SHOWCASE } from '../data/presets';
 import { buildReadableThreeJsCode } from '../engine/customSceneSolver';
 import { useAuth } from '../contexts/AuthContext';
+import { PhysicaLoader } from './PhysicaLoader';
 import type {
   CameraPresetId,
   ClippingPlaneState,
@@ -443,39 +444,23 @@ export function StudioSandbox({
 
       {/* Staged 3D Optimization Loading Overlay */}
       {stageProgress < 100 && (
-        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#06060C]/95 backdrop-blur-md transition-opacity duration-300">
-          <div className="w-full max-w-md px-6 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-500/35 bg-violet-500/15 shadow-lg shadow-violet-600/20">
-              <Loader2 className="h-6 w-6 animate-spin text-violet-300" />
-            </div>
-            <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-violet-300">
-              Preparing 3D Simulation · {stageProgress}%
-            </p>
-            <h2 className="mt-1.5 text-xl font-semibold text-white">{spec.title}</h2>
-            <p className="mt-1 text-xs text-zinc-400">
-              {stageProgress < 40
+        <div className="absolute inset-0 z-40">
+          <PhysicaLoader
+            fullScreen={false}
+            title={spec.title}
+            progress={stageProgress}
+            subtitle={
+              stageProgress < 40
                 ? 'Loading procedural 3D meshes & cutaway hulls...'
                 : stageProgress < 75
                   ? 'Compiling PBR shaders & optical textures...'
-                  : 'Calibrating physics solver & camera rig...'}
-            </p>
-            <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-violet-500 via-indigo-400 to-sky-400 transition-all duration-300"
-                style={{ width: `${stageProgress}%` }}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setCanvasReady(true);
-                setStageProgress(100);
-              }}
-              className="mt-5 text-[11px] font-mono text-zinc-500 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
-            >
-              Enter immediately
-            </button>
-          </div>
+                  : 'Calibrating physics solver & camera rig...'
+            }
+            onSkip={() => {
+              setCanvasReady(true);
+              setStageProgress(100);
+            }}
+          />
         </div>
       )}
 

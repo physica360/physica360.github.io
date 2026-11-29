@@ -34,6 +34,7 @@ import GooeyNav from './ui/GooeyNav';
 import SplitText from './ui/SplitText';
 import { Logo } from './Logo';
 import type { OfferBanner } from './AdminPanel';
+import { LEARN_GUIDES, SEO_CATALOG, TOPICS } from '../seo/seoConfig';
 import { MagneticButton, PlanetGravityLab, SpotlightTiltCard } from './InteractiveEffects';
 import { ViewportCanvas } from './ViewportCanvas';
 
@@ -60,6 +61,7 @@ interface LandingViewProps {
   offers?: OfferBanner[];
   adminModels?: SimulationSpec[];
   onOpenAdmin?: () => void;
+  onNavigate?: (path: string) => void;
 }
 
 const DEMO_IDS = [
@@ -98,7 +100,16 @@ export function LandingView({
   offers = [],
   adminModels = [],
   onOpenAdmin,
+  onNavigate,
 }: LandingViewProps) {
+  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (onNavigate) onNavigate(path);
+    else if (path === '/library') onOpenLibrary();
+    else if (path === '/create') onOpenGenerator();
+    else window.location.assign(path);
+  };
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const pageScopeRef = useRef<HTMLDivElement | null>(null);
   const totalModelCount = PRESET_SHOWCASE.length + adminModels.length;
@@ -457,26 +468,24 @@ export function LandingView({
             </span>
           </div>
 
-          <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06]">
+          <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-[4.1rem] lg:leading-[1.06]">
             <SplitText
-              text="Simulate & Build Living"
+              text="Physica360: 3D Model Explainer"
               tag="span"
               trigger="load"
               splitType="chars"
               effect="wave"
-              delay={22}
+              delay={20}
               duration={0.85}
               className="block text-white"
             />
             <span className="font-editorial italic font-normal text-violet-300">
-              3D Physics, Anatomy &amp; Machines
+              for Physics, Anatomy &amp; Engineering
             </span>
           </h1>
 
           <p className="hero-stagger mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-[#A5A6C2] sm:text-base">
-            Orbit cutaway engines and anatomy, bend light around Kerr black holes, fire Tesla
-            coils, or describe any new 3D apparatus in plain English — our AI researches real
-            references and sculpts it live at 60 FPS.
+            Physica360 (also written Physica 360) lets you orbit cutaway engines and anatomy, bend light around Kerr black holes, fire Tesla coils, or describe any 3D apparatus in plain English to generate it live at 60 FPS.
           </p>
 
           {/* Primary Dual Hero CTAs */}
@@ -500,29 +509,29 @@ export function LandingView({
             </MagneticButton>
           </div>
 
-          {/* Mobile quick navigation pills */}
+          {/* Mobile quick navigation links */}
           <div className="mt-4 flex md:hidden flex-wrap items-center justify-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={onOpenLibrary}
-              className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-zinc-200 cursor-pointer"
+            <a
+              href="/library"
+              onClick={(e) => handleLinkClick(e, '/library')}
+              className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-zinc-200"
             >
               3D Library ({totalModelCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenGenerator()}
-              className="rounded-full border border-violet-500/30 bg-violet-500/15 px-3 py-1.5 text-violet-200 cursor-pointer"
+            </a>
+            <a
+              href="/create"
+              onClick={(e) => handleLinkClick(e, '/create')}
+              className="rounded-full border border-violet-500/30 bg-violet-500/15 px-3 py-1.5 text-violet-200"
             >
               AI Lab
-            </button>
-            <button
-              type="button"
-              onClick={onOpenPricing}
-              className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-zinc-200 cursor-pointer"
+            </a>
+            <a
+              href="/about"
+              onClick={(e) => handleLinkClick(e, '/about')}
+              className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-zinc-200"
             >
-              Pricing
-            </button>
+              About
+            </a>
           </div>
 
           {/* Clean Minimal Metrics Strip */}
@@ -1143,6 +1152,144 @@ export function LandingView({
         </div>
       </section>
 
+      {/* SECTION 6: WHAT IS A 3D MODEL EXPLAINER, TOPICS, GUIDES & FAQ */}
+      <section className="relative z-10 mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8 space-y-12">
+        {/* Definition + 3-Step How It Works */}
+        <div className="grid grid-cols-1 gap-8 rounded-3xl border border-white/10 bg-[#0A0A12]/80 p-7 sm:p-10 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <h2 className="text-2xl font-bold tracking-tight text-white">
+              What Is a 3D Model Explainer?
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#A5A6C2]">
+              A 3D model physics explainer is an interactive WebGL2 simulation that replaces flat textbook drawings with living, inspectable 3D models. In Physica360 (Physica 360), you can rotate 360°, dissect internal layers, and adjust real-time parameters while watching governing equations respond.
+            </p>
+          </div>
+          <div className="lg:col-span-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {[
+              { step: '01', title: 'Pick a Topic or Model', desc: 'Open any of our 34+ curated physics, anatomy, space, or engineering exhibits.' },
+              { step: '02', title: 'Rotate, Slice & Tune', desc: 'Use live sliders, exploded assembly view, cross-section planes, and quiz pins.' },
+              { step: '03', title: 'Generate with AI', desc: 'Describe any new apparatus in plain English to synthesize a custom 3D model.' },
+            ].map((s) => (
+              <div key={s.step} className="rounded-2xl border border-white/10 bg-black/40 p-4">
+                <span className="font-mono text-xs font-bold text-violet-400">{s.step}</span>
+                <h3 className="mt-1.5 text-sm font-semibold text-white">{s.title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#A5A6C2]">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Topic Grid */}
+        <div>
+          <div className="flex items-end justify-between gap-4">
+            <h2 className="text-2xl font-bold tracking-tight text-white">
+              Browse 3D Simulations by Science Topic
+            </h2>
+            <a
+              href="/library"
+              onClick={(e) => handleLinkClick(e, '/library')}
+              className="text-xs font-medium text-violet-300 hover:text-white"
+            >
+              View full library →
+            </a>
+          </div>
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {TOPICS.map((topic) => (
+              <a
+                key={topic.slug}
+                href={`/topics/${topic.slug}`}
+                onClick={(e) => handleLinkClick(e, `/topics/${topic.slug}`)}
+                className="group rounded-2xl border border-white/10 bg-[#0B0B13]/85 p-5 hover:border-violet-400/50 transition-colors"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-semibold text-white group-hover:text-violet-300">
+                    {topic.name}
+                  </h3>
+                  <ArrowUpRight className="h-4 w-4 text-zinc-500 group-hover:text-violet-300" />
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-[#A5A6C2] line-clamp-2">
+                  {topic.description}
+                </p>
+              </a>
+            ))}
+          </div>
+        </div>
+
+        {/* Featured Models + Learn Guides */}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-7 rounded-3xl border border-white/10 bg-[#0B0B13]/80 p-6">
+            <h2 className="text-lg font-semibold text-white">Popular 3D Model Explainers</h2>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {SEO_CATALOG.slice(0, 6).map((m) => (
+                <a
+                  key={m.slug}
+                  href={`/model/${m.slug}`}
+                  onClick={(e) => handleLinkClick(e, `/model/${m.slug}`)}
+                  className="rounded-xl border border-white/10 bg-black/40 p-3.5 hover:border-violet-400/45"
+                >
+                  <p className="text-xs font-semibold text-white">{m.title}</p>
+                  <p className="mt-1 text-[11px] text-zinc-400 line-clamp-1">{m.subtitle}</p>
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 rounded-3xl border border-white/10 bg-[#0B0B13]/80 p-6">
+            <h2 className="text-lg font-semibold text-white">Study Guides &amp; Explainers</h2>
+            <div className="mt-4 space-y-3">
+              {LEARN_GUIDES.map((g) => (
+                <a
+                  key={g.slug}
+                  href={`/learn/${g.slug}`}
+                  onClick={(e) => handleLinkClick(e, `/learn/${g.slug}`)}
+                  className="block rounded-xl border border-white/10 bg-black/40 p-3.5 hover:border-violet-400/45"
+                >
+                  <p className="text-xs font-semibold text-white">{g.title}</p>
+                  <p className="mt-1 text-[11px] text-zinc-400 line-clamp-2">{g.description}</p>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* FAQ (Matches FAQPage JSON-LD) */}
+        <div className="rounded-3xl border border-white/10 bg-[#0B0B13]/80 p-7 sm:p-9">
+          <h2 className="text-2xl font-bold tracking-tight text-white">Frequently Asked Questions</h2>
+          <div className="mt-5 divide-y divide-white/10">
+            {[
+              {
+                q: 'What is a 3D model physics explainer?',
+                a: 'A 3D model physics explainer is an interactive WebGL simulation where students can rotate, slice, and adjust real-time parameters of physical, anatomical, and engineering systems while viewing governing equations.',
+              },
+              {
+                q: 'How many 3D models are included in Physica360?',
+                a: `Physica360 includes ${SEO_CATALOG.length} curated interactive 3D models across physics, biology, chemistry, space, optics, and engineering, plus an AI studio to generate custom models.`,
+              },
+              {
+                q: 'Do I need to install software to run Physica360?',
+                a: 'No installation is required. Physica360 runs directly in modern desktop and mobile web browsers using WebGL2.',
+              },
+              {
+                q: 'Can I generate my own 3D science model?',
+                a: 'Yes. Open the AI 3D Studio to describe any scientific or engineering concept and synthesize a custom interactive Three.js 3D scene.',
+              },
+              {
+                q: 'What is the difference between Physica360 and Physica 360?',
+                a: 'Physica360 and Physica 360 refer to the same interactive 3D science and physics explainer platform.',
+              },
+            ].map((faq) => (
+              <details key={faq.q} className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-white">
+                  <span>{faq.q}</span>
+                  <ChevronDown className="h-4 w-4 text-zinc-400 transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="mt-2 text-xs leading-relaxed text-[#A5A6C2]">{faq.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Footer */}
       <footer className="relative z-10 border-t border-white/10 bg-[#050509] py-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
@@ -1152,20 +1299,29 @@ export function LandingView({
               · {PRESET_SHOWCASE.length} INTERACTIVE SIMULATIONS
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-5 text-xs text-[#A5A6C2]">
-            <button onClick={onOpenLibrary} className="hover:text-white cursor-pointer">
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-5 text-xs text-[#A5A6C2]">
+            <a href="/library" onClick={(e) => handleLinkClick(e, '/library')} className="hover:text-white">
               3D Library
-            </button>
-            <button onClick={() => onOpenGenerator()} className="hover:text-white cursor-pointer">
-              Create Your Own 3D Model
-            </button>
-            <button onClick={onOpenPricing} className="hover:text-white cursor-pointer">
-              Pricing
-            </button>
-            <button onClick={onOpenAuth} className="hover:text-white cursor-pointer">
-              Google Sign-In
-            </button>
-          </div>
+            </a>
+            <a href="/topics/mechanics" onClick={(e) => handleLinkClick(e, '/topics/mechanics')} className="hover:text-white">
+              Topics
+            </a>
+            <a href="/learn/what-is-a-3d-model-explainer" onClick={(e) => handleLinkClick(e, '/learn/what-is-a-3d-model-explainer')} className="hover:text-white">
+              Learn
+            </a>
+            <a href="/create" onClick={(e) => handleLinkClick(e, '/create')} className="hover:text-white">
+              AI Studio
+            </a>
+            <a href="/about" onClick={(e) => handleLinkClick(e, '/about')} className="hover:text-white">
+              About
+            </a>
+            <a href="/privacy" onClick={(e) => handleLinkClick(e, '/privacy')} className="hover:text-white">
+              Privacy
+            </a>
+            <a href="/terms" onClick={(e) => handleLinkClick(e, '/terms')} className="hover:text-white">
+              Terms
+            </a>
+          </nav>
         </div>
       </footer>
     </div>

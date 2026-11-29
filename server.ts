@@ -5,13 +5,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { initFirebaseAdmin } from './src/server/firebaseAdmin';
+import { resolveRouteSeo, TOPICS, LEARN_GUIDES, SEO_CATALOG } from './src/seo/seoConfig';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
-const SITE_URL = (process.env.SITE_URL || 'https://kinetix3d.app').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://physica360.github.io').replace(/\/+$/, '');
 
 interface SeoCatalogEntry {
   id: string;
@@ -1858,35 +1859,70 @@ function synthesizeProceduralFallback(prompt: string) {
     }
     const today = new Date().toISOString().slice(0, 10);
     const adminModels = await getActiveSiteModelsForSeo();
-    const urls: Array<{ loc: string; lastmod: string; changefreq: string; priority: string }> = [
-      { loc: `${SITE_URL}/`, lastmod: today, changefreq: 'weekly', priority: '1.0' },
+    const urls: Array<{ loc: string; lastmod: string; changefreq: string; priority: string; image?: string; imageTitle?: string }> = [
+      { loc: `${SITE_URL}/`, lastmod: today, changefreq: 'weekly', priority: '1.0', image: `${SITE_URL}/og-default.jpg`, imageTitle: 'Physica360 3D Model Explainer Studio' },
       { loc: `${SITE_URL}/library`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
       { loc: `${SITE_URL}/create`, lastmod: today, changefreq: 'monthly', priority: '0.8' },
       { loc: `${SITE_URL}/studio`, lastmod: today, changefreq: 'monthly', priority: '0.7' },
+      { loc: `${SITE_URL}/about`, lastmod: today, changefreq: 'monthly', priority: '0.7' },
+      { loc: `${SITE_URL}/privacy`, lastmod: today, changefreq: 'yearly', priority: '0.3' },
+      { loc: `${SITE_URL}/terms`, lastmod: today, changefreq: 'yearly', priority: '0.3' },
     ];
-    for (const p of SEO_PRESET_CATALOG) {
+    for (const t of TOPICS) {
       urls.push({
-        loc: `${SITE_URL}/model/${p.slug}`,
+        loc: `${SITE_URL}/topics/${t.slug}`,
+        lastmod: today,
+        changefreq: 'weekly',
+        priority: '0.85',
+      });
+    }
+    for (const g of LEARN_GUIDES) {
+      urls.push({
+        loc: `${SITE_URL}/learn/${g.slug}`,
         lastmod: today,
         changefreq: 'monthly',
         priority: '0.8',
       });
     }
+    for (const p of SEO_CATALOG) {
+      urls.push({
+        loc: `${SITE_URL}/model/${p.slug}`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.85',
+        image: `${SITE_URL}${p.ogImagePath}`,
+        imageTitle: p.title,
+      });
+    }
     for (const m of adminModels) {
       const slug = m.slug || toSlug(m.title || m.id);
       const lastmod = typeof m.updatedAt === 'string' ? m.updatedAt.slice(0, 10) : today;
+      const img =
+        typeof m.thumbnail === 'string' && !m.thumbnail.startsWith('data:')
+          ? m.thumbnail.startsWith('http')
+            ? m.thumbnail
+            : `${SITE_URL}${m.thumbnail.startsWith('/') ? m.thumbnail : `/${m.thumbnail}`}`
+          : undefined;
       urls.push({
         loc: `${SITE_URL}/model/${slug}`,
         lastmod,
         changefreq: 'weekly',
         priority: '0.8',
+        image: img,
+        imageTitle: m.title,
       });
     }
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls
       .map(
         (u) =>
-          `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+          `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>${
+            u.image
+              ? `\n    <image:image>\n      <image:loc>${escapeXml(u.image)}</image:loc>${
+                  u.imageTitle ? `\n      <image:title>${escapeXml(u.imageTitle)}</image:title>` : ''
+                }\n    </image:image>`
+              : ''
+          }\n  </url>`
       )
       .join('\n')}\n</urlset>\n`;
     sitemapCache = { xml, expiresAt: now + 10 * 60 * 1000 };
@@ -1896,7 +1932,7 @@ function synthesizeProceduralFallback(prompt: string) {
   app.get('/llms.txt', async (_req, res) => {
     const adminModels = await getActiveSiteModelsForSeo();
     const allModels = [
-      ...SEO_PRESET_CATALOG.map((p) => ({
+      ...SEO_CATALOG.map((p) => ({
         title: p.title,
         slug: p.slug,
         category: p.category,
@@ -1917,7 +1953,15 @@ function synthesizeProceduralFallback(prompt: string) {
       byCat.set(item.category, list);
     }
 
-    let md = `# Physica360\n\n> Interactive WebGL2 3D physics, anatomy and engineering simulations, plus Gemini-powered custom 3D model generation.\n\n## Main pages\n\n- [Home](${SITE_URL}/): Interactive 3D science & engineering studio landing page\n- [3D Model Library](${SITE_URL}/library): Browse all ${allModels.length} interactive 3D exhibits\n- [AI 3D Studio](${SITE_URL}/create): Generate custom interactive 3D models from text prompts\n- [Interactive 3D Sandbox](${SITE_URL}/studio): Fullscreen WebGL2 simulation viewport with dissect & parameter controls\n\n## Models\n\n`;
+    let md = `# Physica360\n\n> Interactive WebGL2 3D model explainer for physics, human anatomy, space, and engineering, plus Gemini-powered custom 3D model synthesis.\n\n## Main pages\n\n- [Home](${SITE_URL}/): Interactive 3D science & engineering studio landing page\n- [3D Model Library](${SITE_URL}/library): Browse all ${allModels.length} interactive 3D exhibits\n- [AI 3D Studio](${SITE_URL}/create): Generate custom interactive 3D models from text prompts\n- [Interactive 3D Sandbox](${SITE_URL}/studio): Fullscreen WebGL2 simulation viewport with dissect & parameter controls\n- [About Physica360](${SITE_URL}/about): Mission, educational standards, and contact information\n\n## Topics\n\n`;
+    for (const t of TOPICS) {
+      md += `- [${t.name}](${SITE_URL}/topics/${t.slug}): ${t.description}\n`;
+    }
+    md += `\n## Study Guides\n\n`;
+    for (const g of LEARN_GUIDES) {
+      md += `- [${g.title}](${SITE_URL}/learn/${g.slug}): ${g.description}\n`;
+    }
+    md += `\n## Models\n\n`;
     for (const [cat, items] of byCat.entries()) {
       md += `### ${cat}\n\n`;
       for (const m of items) {
@@ -1932,13 +1976,21 @@ function synthesizeProceduralFallback(prompt: string) {
 
   app.get('/llms-full.txt', async (_req, res) => {
     const adminModels = await getActiveSiteModelsForSeo();
-    let md = `# Physica360 — Full Educational Catalog\n\n> Interactive WebGL2 3D physics, anatomy and engineering simulations, plus Gemini-powered custom 3D model generation.\n\n`;
-    for (const p of SEO_PRESET_CATALOG) {
-      md += `## ${p.title}\n- URL: ${SITE_URL}/model/${p.slug}\n- Category: ${p.category}\n- Summary: ${p.subtitle}\n- Key Equation: ${p.keyEquation}\n- Explanation: ${p.explanation}\n\n`;
+    let md = `# Physica360 — Full Educational Catalog\n\n> Interactive WebGL2 3D physics, anatomy and engineering simulations, plus Gemini-powered custom 3D model generation.\n\n## Topics\n\n`;
+    for (const t of TOPICS) {
+      md += `### ${t.name}\n- URL: ${SITE_URL}/topics/${t.slug}\n- Overview: ${t.intro}\n\n`;
+    }
+    md += `## Study Guides\n\n`;
+    for (const g of LEARN_GUIDES) {
+      md += `### ${g.title}\n- URL: ${SITE_URL}/learn/${g.slug}\n- Summary: ${g.description}\n\n`;
+    }
+    md += `## 3D Models\n\n`;
+    for (const p of SEO_CATALOG) {
+      md += `### ${p.title}\n- URL: ${SITE_URL}/model/${p.slug}\n- Category: ${p.category}\n- Summary: ${p.subtitle}\n- Key Equation: ${p.keyEquation}\n- Explanation: ${p.explanation}\n\n`;
     }
     for (const m of adminModels) {
       const slug = m.slug || toSlug(m.title || m.id);
-      md += `## ${m.title}\n- URL: ${SITE_URL}/model/${slug}\n- Category: ${m.category || 'Engineering'}\n- Summary: ${m.subtitle || ''}\n- Explanation: ${m.explanation || ''}\n\n`;
+      md += `### ${m.title}\n- URL: ${SITE_URL}/model/${slug}\n- Category: ${m.category || 'Engineering'}\n- Summary: ${m.subtitle || ''}\n- Explanation: ${m.explanation || ''}\n\n`;
     }
     res.type('text/plain; charset=utf-8').send(md);
   });
@@ -1965,71 +2017,48 @@ function synthesizeProceduralFallback(prompt: string) {
   });
 
   // Per-route SEO HTML injector (for crawlers, link scrapers, and search console verification)
-  async function injectRouteSeoHtml(rawHtml: string, reqPath: string): Promise<string> {
+  async function injectRouteSeoHtml(
+    rawHtml: string,
+    reqPath: string
+  ): Promise<{ html: string; isNotFound: boolean }> {
     const cleanPath = reqPath.split('?')[0].replace(/\/+$/, '') || '/';
-    let title = 'Physica360 | Interactive 3D Physics, Anatomy & Engineering Studio';
-    let description =
-      'Physica360: Explore 34+ interactive WebGL2 3D models—from rocket launches, jet engines, and human anatomy to black holes—or generate any custom 3D model with Gemini AI.';
-    let canonical = `${SITE_URL}${cleanPath === '/' ? '/' : cleanPath}`;
-    let ogImage = `${SITE_URL}/og-default.jpg`;
-    let ogImageAlt = 'Physica360 interactive physics and anatomy studio';
-    let routeJsonLd = '';
+    let extraModel:
+      | {
+          title: string;
+          subtitle: string;
+          category: string;
+          explanation?: string;
+          ogImagePath?: string;
+          slug?: string;
+        }
+      | undefined;
 
-    if (cleanPath === '/library') {
-      title = '3D Model Library – Physica360';
-      description = 'Browse 34+ interactive WebGL2 3D physics, anatomy, space, and engineering models with real-time parameter controls.';
-    } else if (cleanPath === '/create') {
-      title = 'AI 3D Model Studio – Physica360';
-      description = 'Generate any custom interactive 3D science or engineering model from a text prompt with Gemini Web Research.';
-    } else if (cleanPath === '/studio') {
-      title = 'Interactive 3D Studio – Physica360';
-      description = 'Fullscreen WebGL2 3D physics, anatomy, and engineering sandbox with dissect mode and live sliders.';
-    } else if (cleanPath.startsWith('/model/')) {
+    if (cleanPath.startsWith('/model/')) {
       const slug = decodeURIComponent(cleanPath.slice('/model/'.length));
-      const preset = SEO_PRESET_CATALOG.find((p) => p.slug === slug || p.id === slug);
-      if (preset) {
-        title = `${preset.title} (3D Interactive Model) – Physica360`;
-        description = preset.subtitle;
-        ogImage = `${SITE_URL}${preset.ogImagePath}`;
-        ogImageAlt = `${preset.title} 3D model preview`;
-        routeJsonLd = `<script id="kinetix-route-jsonld" type="application/ld+json">${JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'LearningResource',
-          name: preset.title,
-          description: preset.explanation || preset.subtitle,
-          educationalLevel: preset.gradeLevel || 'High School & University',
-          learningResourceType: 'Interactive 3D Simulation',
-          url: canonical,
-          image: ogImage,
-          isPartOf: { '@type': 'WebSite', name: 'Physica360', url: `${SITE_URL}/` },
-        })}</script>`;
-      } else {
+      const preset = SEO_CATALOG.find((p) => p.slug === slug || p.id === slug);
+      if (!preset) {
         const adminModels = await getActiveSiteModelsForSeo();
         const adminModel = adminModels.find(
           (m) => m.slug === slug || toSlug(m.title) === slug || m.id === slug
         );
         if (adminModel) {
-          title = `${adminModel.title} (3D Interactive Model) – Physica360`;
-          description = adminModel.subtitle || `Interactive 3D simulation of ${adminModel.title}`;
-          if (typeof adminModel.thumbnail === 'string' && !adminModel.thumbnail.startsWith('data:')) {
-            ogImage = adminModel.thumbnail.startsWith('http')
-              ? adminModel.thumbnail
-              : `${SITE_URL}${adminModel.thumbnail.startsWith('/') ? adminModel.thumbnail : `/${adminModel.thumbnail}`}`;
-          }
-          ogImageAlt = `${adminModel.title} 3D model preview`;
-          routeJsonLd = `<script id="kinetix-route-jsonld" type="application/ld+json">${JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'LearningResource',
-            name: adminModel.title,
-            description: adminModel.explanation || description,
-            learningResourceType: 'Interactive 3D Simulation',
-            url: canonical,
-            image: ogImage,
-            isPartOf: { '@type': 'WebSite', name: 'Physica360', url: `${SITE_URL}/` },
-          })}</script>`;
+          extraModel = {
+            title: adminModel.title,
+            subtitle: adminModel.subtitle || `Interactive 3D simulation of ${adminModel.title}`,
+            category: adminModel.category || 'Engineering',
+            explanation: adminModel.explanation,
+            ogImagePath: typeof adminModel.thumbnail === 'string' ? adminModel.thumbnail : undefined,
+            slug,
+          };
         }
       }
     }
+
+    const seo = resolveRouteSeo(cleanPath, SITE_URL, extraModel);
+    const isNotFound = seo.robots.includes('noindex') && cleanPath !== '/admin';
+    const routeJsonLd = seo.jsonLd.length
+      ? `<script id="kinetix-route-jsonld" type="application/ld+json">${JSON.stringify(seo.jsonLd)}</script>`
+      : '';
 
     const googleVer = process.env.GOOGLE_SITE_VERIFICATION?.trim();
     const bingVer = process.env.BING_SITE_VERIFICATION?.trim();
@@ -2040,22 +2069,71 @@ function synthesizeProceduralFallback(prompt: string) {
       .filter(Boolean)
       .join('\n    ');
 
-    return rawHtml
+    const rootFallback = `<div id="root"><main style="min-height:100vh;padding:48px 24px;max-width:860px;margin:0 auto;background:#0A0A0B;color:#F5F5F7;font-family:'Outfit',sans-serif;"><h1 style="font-size:32px;font-weight:700;margin-bottom:12px;">${escapeHtml(seo.h1)}</h1><p style="font-size:16px;line-height:1.6;color:#A1A1AA;">${escapeHtml(seo.description)}</p><nav style="margin-top:24px;display:flex;gap:16px;flex-wrap:wrap;"><a href="/" style="color:#A855F7;">Home</a><a href="/library" style="color:#A855F7;">3D Model Library</a><a href="/create" style="color:#A855F7;">AI 3D Studio</a><a href="/about" style="color:#A855F7;">About Physica360</a></nav></main></div>`;
+
+    const html = rawHtml
       .replace('<!--KINETIX_SITE_VERIFICATION-->', verificationTags)
       .replace('<!--KINETIX_ROUTE_JSONLD-->', routeJsonLd)
-      .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`)
-      .replace(/<link rel="canonical" href="[^"]*"\s*\/>/i, `<link rel="canonical" href="${escapeHtml(canonical)}" />`)
-      .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/i, `<meta name="description" content="${escapeHtml(description)}" />`)
-      .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/>/i, `<meta property="og:url" content="${escapeHtml(canonical)}" />`)
-      .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/i, `<meta property="og:title" content="${escapeHtml(title)}" />`)
-      .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/i, `<meta property="og:description" content="${escapeHtml(description)}" />`)
-      .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/>/i, `<meta property="og:image" content="${escapeHtml(ogImage)}" />`)
-      .replace(/<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/>/i, `<meta property="og:image:alt" content="${escapeHtml(ogImageAlt)}" />`)
-      .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:title" content="${escapeHtml(title)}" />`)
-      .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:description" content="${escapeHtml(description)}" />`)
-      .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`)
-      .replace(/<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:image:alt" content="${escapeHtml(ogImageAlt)}" />`);
+      .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(seo.title)}</title>`)
+      .replace(/<link rel="canonical" href="[^"]*"\s*\/>/i, `<link rel="canonical" href="${escapeHtml(seo.canonical)}" />`)
+      .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/i, `<meta name="robots" content="${escapeHtml(seo.robots)}" />`)
+      .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/i, `<meta name="description" content="${escapeHtml(seo.description)}" />`)
+      .replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/>/i, `<meta property="og:type" content="${escapeHtml(seo.ogType)}" />`)
+      .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/>/i, `<meta property="og:url" content="${escapeHtml(seo.canonical)}" />`)
+      .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/i, `<meta property="og:title" content="${escapeHtml(seo.title)}" />`)
+      .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/i, `<meta property="og:description" content="${escapeHtml(seo.description)}" />`)
+      .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/>/i, `<meta property="og:image" content="${escapeHtml(seo.ogImage)}" />`)
+      .replace(/<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/>/i, `<meta property="og:image:alt" content="${escapeHtml(seo.ogImageAlt)}" />`)
+      .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:title" content="${escapeHtml(seo.title)}" />`)
+      .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:description" content="${escapeHtml(seo.description)}" />`)
+      .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:image" content="${escapeHtml(seo.ogImage)}" />`)
+      .replace(/<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/>/i, `<meta name="twitter:image:alt" content="${escapeHtml(seo.ogImageAlt)}" />`)
+      .replace(/<div id="root">[\s\S]*?<\/body>/i, `${rootFallback}\n  </body>`);
+
+    return { html, isNotFound };
   }
+
+  // Canonical hygiene middleware (prod only for host/protocol; always strip tracking params & trailing slash)
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api/') || /\.[a-z0-9]+$/i.test(req.path)) {
+      next();
+      return;
+    }
+    const targetUrl = new URL(SITE_URL);
+    if (IS_PROD && req.headers.host) {
+      const reqHost = req.headers.host.toLowerCase();
+      const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').toLowerCase();
+      if (
+        (reqHost === `www.${targetUrl.host}` || `www.${reqHost}` === targetUrl.host || proto !== targetUrl.protocol.replace(':', '')) &&
+        !reqHost.includes('localhost') &&
+        !reqHost.includes('127.0.0.1')
+      ) {
+        const cleanPathname = req.path.length > 1 ? req.path.replace(/\/+$/, '') : '/';
+        res.redirect(301, `${SITE_URL}${cleanPathname}`);
+        return;
+      }
+    }
+    const trackingKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid'];
+    const query = new URLSearchParams(req.url.includes('?') ? req.url.split('?')[1] : '');
+    let changed = false;
+    for (const k of trackingKeys) {
+      if (query.has(k)) {
+        query.delete(k);
+        changed = true;
+      }
+    }
+    let cleanPathname = req.path;
+    if (cleanPathname.length > 1 && cleanPathname.endsWith('/')) {
+      cleanPathname = cleanPathname.replace(/\/+$/, '');
+      changed = true;
+    }
+    if (changed) {
+      const qs = query.toString();
+      res.redirect(301, `${cleanPathname}${qs ? `?${qs}` : ''}`);
+      return;
+    }
+    next();
+  });
 
   if (!IS_PROD) {
     app.use(express.static(path.resolve(__dirname, 'public')));
@@ -2072,8 +2150,8 @@ function synthesizeProceduralFallback(prompt: string) {
       try {
         const indexPath = path.join(distPath, 'index.html');
         const rawHtml = fs.readFileSync(indexPath, 'utf-8');
-        const injected = await injectRouteSeoHtml(rawHtml, req.originalUrl);
-        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(injected);
+        const { html, isNotFound } = await injectRouteSeoHtml(rawHtml, req.originalUrl);
+        res.status(isNotFound ? 404 : 200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
       } catch {
         res.sendFile(path.join(distPath, 'index.html'));
       }
@@ -2081,7 +2159,7 @@ function synthesizeProceduralFallback(prompt: string) {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`KINETIX 3D server running on http://0.0.0.0:${PORT}`);
+    console.log(`Physica360 server running on http://0.0.0.0:${PORT}`);
   });
 }
 

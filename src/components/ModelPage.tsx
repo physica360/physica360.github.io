@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { ArrowLeft, BookOpen, Eye, Sparkles, Wand2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Sparkles, Wand2 } from 'lucide-react';
 import { Logo } from './Logo';
+import { SEO_CATALOG, getTopicSlugForCategory } from '../seo/seoConfig';
 import type { SimulationSpec } from '../types/simulation';
 import { ViewportCanvas } from './ViewportCanvas';
 
 interface ModelPageProps {
   spec: SimulationSpec;
+  slug?: string;
   keyEquation?: string;
   domainNote?: string;
   gradeLevel?: string;
+  onNavigate: (path: string) => void;
   onBackToLibrary: () => void;
   onLaunchStudio: (spec: SimulationSpec, params?: Record<string, number>) => void;
   onOpenGenerator: (seed?: string) => void;
@@ -16,29 +19,52 @@ interface ModelPageProps {
 
 export function ModelPage({
   spec,
+  slug,
   keyEquation,
   domainNote,
   gradeLevel,
+  onNavigate,
   onBackToLibrary,
   onLaunchStudio,
   onOpenGenerator,
 }: ModelPageProps) {
   const [params, setParams] = useState<Record<string, number>>(() => ({ ...spec.initialParams }));
+  const topicSlug = getTopicSlugForCategory(spec.category);
+
+  const currentIdx = SEO_CATALOG.findIndex((m) => m.slug === slug || m.id === spec.id);
+  const prevModel = currentIdx > 0 ? SEO_CATALOG[currentIdx - 1] : null;
+  const nextModel =
+    currentIdx >= 0 && currentIdx < SEO_CATALOG.length - 1 ? SEO_CATALOG[currentIdx + 1] : null;
+
+  const relatedModels = SEO_CATALOG.filter(
+    (m) => m.slug !== slug && m.id !== spec.id && getTopicSlugForCategory(m.category) === topicSlug
+  ).slice(0, 4);
+
+  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onNavigate(path);
+  };
 
   return (
-    <div className="min-h-screen bg-[#06060C] text-[#F5F5F7]">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#06060C]/90 backdrop-blur-md">
+    <div className="min-h-screen bg-[#0A0A0B] text-[#F5F5F7]">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0A0B]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <button
-            type="button"
-            onClick={onBackToLibrary}
-            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/10 transition-colors cursor-pointer"
+          <a
+            href="/library"
+            onClick={(e) => {
+              e.preventDefault();
+              onBackToLibrary();
+            }}
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/10 transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>All 3D Models</span>
-          </button>
+          </a>
 
-          <Logo variant="full" size={28} />
+          <a href="/" onClick={(e) => handleLinkClick(e, '/')} className="flex items-center">
+            <Logo variant="full" size={28} />
+          </a>
 
           <div className="flex items-center gap-2">
             <button
@@ -62,6 +88,23 @@ export function ModelPage({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* Breadcrumbs */}
+        <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-2 font-mono text-xs text-zinc-400">
+          <a href="/" onClick={(e) => handleLinkClick(e, '/')} className="hover:text-white">
+            Home
+          </a>
+          <span>/</span>
+          <a
+            href={`/topics/${topicSlug}`}
+            onClick={(e) => handleLinkClick(e, `/topics/${topicSlug}`)}
+            className="hover:text-white"
+          >
+            {spec.category}
+          </a>
+          <span>/</span>
+          <span className="text-violet-300">{spec.title}</span>
+        </nav>
+
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Interactive 3D Preview */}
           <div className="lg:col-span-7">
@@ -118,9 +161,13 @@ export function ModelPage({
           <article className="lg:col-span-5 space-y-5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-200">
+                <a
+                  href={`/topics/${topicSlug}`}
+                  onClick={(e) => handleLinkClick(e, `/topics/${topicSlug}`)}
+                  className="rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-200 hover:bg-violet-500/25"
+                >
                   {spec.category}
-                </span>
+                </a>
                 {gradeLevel && (
                   <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-[10px] text-zinc-300">
                     {gradeLevel}
@@ -128,7 +175,7 @@ export function ModelPage({
                 )}
               </div>
               <h1 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                {spec.title}
+                {spec.title} 3D Simulation
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-[#A5A6C2]">{spec.subtitle}</p>
             </div>
@@ -143,14 +190,17 @@ export function ModelPage({
               </div>
             )}
 
-            <section className="rounded-2xl border border-white/10 bg-[#0B0B14] p-5">
+            <section className="rounded-2xl border border-white/10 bg-[#0B0B14] p-5 space-y-3">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                 <BookOpen className="h-4 w-4 text-violet-400" />
-                <span>What This 3D Model Teaches</span>
+                <span>What You Are Seeing &amp; What It Teaches</span>
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-300">{spec.explanation}</p>
+              <p className="text-sm leading-relaxed text-zinc-300">{spec.explanation}</p>
+              <p className="text-xs leading-relaxed text-zinc-400">
+                <strong>How to interact:</strong> Drag to orbit 360°, scroll to zoom, adjust the live parameter sliders below the viewport, or click <em>Open Full Studio</em> for layer dissection, guided camera tours, and quiz mode.
+              </p>
               {spec.funFact && (
-                <p className="mt-3 rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
+                <p className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
                   <strong className="font-semibold">Did you know?</strong> {spec.funFact}
                 </p>
               )}
@@ -173,6 +223,53 @@ export function ModelPage({
             )}
           </article>
         </div>
+
+        {/* Related Models + Previous/Next Navigation */}
+        {relatedModels.length > 0 && (
+          <section className="mt-12 border-t border-white/10 pt-8">
+            <h2 className="text-lg font-semibold text-white">Related {spec.category} 3D Models</h2>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {relatedModels.map((m) => (
+                <a
+                  key={m.slug}
+                  href={`/model/${m.slug}`}
+                  onClick={(e) => handleLinkClick(e, `/model/${m.slug}`)}
+                  className="rounded-2xl border border-white/10 bg-[#111116] p-4 hover:border-violet-400/50 transition-colors"
+                >
+                  <p className="text-sm font-semibold text-white">{m.title}</p>
+                  <p className="mt-1 text-xs text-zinc-400 line-clamp-2">{m.subtitle}</p>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {(prevModel || nextModel) && (
+          <nav aria-label="Model pagination" className="mt-8 flex items-center justify-between border-t border-white/10 pt-6 text-xs">
+            {prevModel ? (
+              <a
+                href={`/model/${prevModel.slug}`}
+                onClick={(e) => handleLinkClick(e, `/model/${prevModel.slug}`)}
+                className="inline-flex items-center gap-2 text-zinc-300 hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Previous: {prevModel.title}</span>
+              </a>
+            ) : (
+              <span />
+            )}
+            {nextModel && (
+              <a
+                href={`/model/${nextModel.slug}`}
+                onClick={(e) => handleLinkClick(e, `/model/${nextModel.slug}`)}
+                className="inline-flex items-center gap-2 text-zinc-300 hover:text-white"
+              >
+                <span>Next: {nextModel.title}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </nav>
+        )}
       </main>
     </div>
   );

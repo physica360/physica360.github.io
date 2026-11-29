@@ -1,62 +1,99 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_SIMULATION } from './data/presets';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_SIMULATION, PRESET_SHOWCASE } from './data/presets';
 import { LandingView } from './components/LandingView';
-import { StudioSandbox } from './components/StudioSandbox';
-import { ModelPage } from './components/ModelPage';
+import { TopicPage } from './components/TopicPage';
+import { LearnPage } from './components/LearnPage';
+import { StaticInfoPage } from './components/StaticInfoPage';
+import { NotFoundPage } from './components/NotFoundPage';
+import { PhysicaLoader } from './components/PhysicaLoader';
 import { Toast, type ToastMessage } from './components/Toast';
 import { PricingInteraction } from './components/ui/pricing-interaction';
 import { AuthModal } from './components/AuthModal';
 import { AuthProvider, useAuth, MAX_FREE_BUILDS } from './contexts/AuthContext';
-import { Logo } from './components/Logo';
 import { authFetch } from './services/authService';
 import { SITE_URL, toSlug } from './config/site';
+import { LEARN_GUIDES, getTopicBySlug, resolveRouteSeo } from './seo/seoConfig';
 import { useSeo } from './hooks/useSeo';
 import { HeroWave } from './components/ui/ai-input-hero';
 import Sidebar5 from './components/ui/sidebar-5';
-import { LibraryView } from './components/LibraryView';
 import { CreatorSidebar } from './components/CreatorSidebar';
 import { AdminPanel, type OfferBanner } from './components/AdminPanel';
 import GooeyNav from './components/ui/GooeyNav';
-import { PRESET_SHOWCASE } from './data/presets';
-import { ViewportCanvas, type ViewportHandle } from './components/ViewportCanvas';
+import type { ViewportHandle } from './components/ViewportCanvas';
 import type {
   CameraPresetId,
   SimulationSpec,
   TelemetrySnapshot,
 } from './types/simulation';
-import { ArrowLeft, Atom, Crown, Layers, PanelLeft, Sparkles, Wand2, X } from 'lucide-react';
+import { ArrowLeft, Crown, PanelLeft, Sparkles, Wand2, X } from 'lucide-react';
 
-type ViewMode = 'landing' | 'library' | 'generator' | 'sandbox' | 'model';
+const StudioSandbox = lazy(() =>
+  import('./components/StudioSandbox').then((m) => ({ default: m.StudioSandbox }))
+);
+const LibraryView = lazy(() =>
+  import('./components/LibraryView').then((m) => ({ default: m.LibraryView }))
+);
+const ModelPage = lazy(() =>
+  import('./components/ModelPage').then((m) => ({ default: m.ModelPage }))
+);
+const ViewportCanvas = lazy(() =>
+  import('./components/ViewportCanvas').then((m) => ({ default: m.ViewportCanvas }))
+);
 
-function resolveRouteFromLocation(): { mode: ViewMode; slug: string } {
-  if (typeof window === 'undefined') return { mode: 'landing', slug: '' };
+type ViewMode =
+  | 'landing'
+  | 'library'
+  | 'generator'
+  | 'sandbox'
+  | 'model'
+  | 'topic'
+  | 'learn'
+  | 'about'
+  | 'privacy'
+  | 'terms'
+  | 'notfound';
+
+function resolveRouteFromLocation(): { mode: ViewMode; slug: string; path: string } {
+  if (typeof window === 'undefined') return { mode: 'landing', slug: '', path: '/' };
   const hash = window.location.hash.toLowerCase();
   if (hash === '#create' || hash === '#generator' || hash === '#synthesize') {
     window.history.replaceState(null, '', '/create');
-    return { mode: 'generator', slug: '' };
+    return { mode: 'generator', slug: '', path: '/create' };
   }
   if (hash === '#library' || hash === '#models') {
     window.history.replaceState(null, '', '/library');
-    return { mode: 'library', slug: '' };
+    return { mode: 'library', slug: '', path: '/library' };
   }
   if (hash === '#sandbox' || hash === '#studio') {
     window.history.replaceState(null, '', '/studio');
-    return { mode: 'sandbox', slug: '' };
+    return { mode: 'sandbox', slug: '', path: '/studio' };
   }
   if (hash === '#home' || hash === '#landing') {
     window.history.replaceState(null, '', '/');
-    return { mode: 'landing', slug: '' };
+    return { mode: 'landing', slug: '', path: '/' };
   }
 
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
-  if (pathname === '/create' || pathname === '/generator') return { mode: 'generator', slug: '' };
-  if (pathname === '/library' || pathname === '/models') return { mode: 'library', slug: '' };
-  if (pathname === '/studio' || pathname === '/sandbox') return { mode: 'sandbox', slug: '' };
+  if (pathname === '/') return { mode: 'landing', slug: '', path: '/' };
+  if (pathname === '/create' || pathname === '/generator') return { mode: 'generator', slug: '', path: '/create' };
+  if (pathname === '/library' || pathname === '/models') return { mode: 'library', slug: '', path: '/library' };
+  if (pathname === '/studio' || pathname === '/sandbox') return { mode: 'sandbox', slug: '', path: '/studio' };
+  if (pathname === '/about') return { mode: 'about', slug: '', path: '/about' };
+  if (pathname === '/privacy') return { mode: 'privacy', slug: '', path: '/privacy' };
+  if (pathname === '/terms') return { mode: 'terms', slug: '', path: '/terms' };
   if (pathname.startsWith('/model/')) {
     const slug = decodeURIComponent(pathname.slice('/model/'.length));
-    return { mode: 'model', slug };
+    return { mode: 'model', slug, path: pathname };
   }
-  return { mode: 'landing', slug: '' };
+  if (pathname.startsWith('/topics/')) {
+    const slug = decodeURIComponent(pathname.slice('/topics/'.length));
+    return { mode: 'topic', slug, path: pathname };
+  }
+  if (pathname.startsWith('/learn/')) {
+    const slug = decodeURIComponent(pathname.slice('/learn/'.length));
+    return { mode: 'learn', slug, path: pathname };
+  }
+  return { mode: 'notfound', slug: '', path: pathname };
 }
 
 export default function App() {
@@ -71,35 +108,50 @@ function AppContent() {
   const initialRoute = resolveRouteFromLocation();
   const [viewMode, setViewMode] = useState<ViewMode>(initialRoute.mode);
   const [activeModelSlug, setActiveModelSlug] = useState<string>(initialRoute.slug);
+  const [currentPath, setCurrentPath] = useState<string>(initialRoute.path);
   const [generatorSeedPrompt, setGeneratorSeedPrompt] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileCreatorMenu, setMobileCreatorMenu] = useState(false);
   const pendingGeneratorSeedRef = useRef<string | null>(null);
 
-  const navigateTo = useCallback((mode: ViewMode, slug?: string) => {
-    setViewMode(mode);
-    if (slug !== undefined) setActiveModelSlug(slug);
+  const navigateToPath = useCallback((rawPath: string) => {
+    const clean = rawPath.split('?')[0].replace(/\/+$/, '') || '/';
     if (typeof window !== 'undefined') {
-      let nextPath = '/';
-      if (mode === 'generator') nextPath = '/create';
-      else if (mode === 'library') nextPath = '/library';
-      else if (mode === 'sandbox') nextPath = '/studio';
-      else if (mode === 'model' && slug) nextPath = `/model/${encodeURIComponent(slug)}`;
-
-      if (window.location.pathname !== nextPath || window.location.hash) {
-        window.history.pushState(null, '', nextPath);
+      if (window.location.pathname !== clean || window.location.hash) {
+        window.history.pushState(null, '', clean);
       }
+      const next = resolveRouteFromLocation();
+      setViewMode(next.mode);
+      setActiveModelSlug(next.slug);
+      setCurrentPath(clean);
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       document.documentElement.scrollTop = 0;
       document.body.scrollTop = 0;
     }
   }, []);
 
+  const navigateTo = useCallback(
+    (mode: ViewMode, slug?: string) => {
+      if (mode === 'generator') navigateToPath('/create');
+      else if (mode === 'library') navigateToPath('/library');
+      else if (mode === 'sandbox') navigateToPath('/studio');
+      else if (mode === 'model' && slug) navigateToPath(`/model/${encodeURIComponent(slug)}`);
+      else if (mode === 'topic' && slug) navigateToPath(`/topics/${encodeURIComponent(slug)}`);
+      else if (mode === 'learn' && slug) navigateToPath(`/learn/${encodeURIComponent(slug)}`);
+      else if (mode === 'about') navigateToPath('/about');
+      else if (mode === 'privacy') navigateToPath('/privacy');
+      else if (mode === 'terms') navigateToPath('/terms');
+      else navigateToPath('/');
+    },
+    [navigateToPath]
+  );
+
   useEffect(() => {
     function syncFromUrl() {
       const next = resolveRouteFromLocation();
       setViewMode(next.mode);
       setActiveModelSlug(next.slug);
+      setCurrentPath(next.path);
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
     window.addEventListener('popstate', syncFromUrl);
@@ -466,54 +518,24 @@ function AppContent() {
     return null;
   }, [viewMode, activeModelSlug, adminModels]);
 
-  const seoConfig = useMemo(() => {
-    if (viewMode === 'library') {
-      return {
-        title: `3D Model Library (${PRESET_SHOWCASE.length + adminModels.length}+ Models) – Physica360`,
-        description: 'Browse 34+ interactive WebGL2 3D physics, anatomy, space, and engineering models with real-time parameter controls.',
-        path: '/library',
-      };
-    }
-    if (viewMode === 'generator') {
-      return {
-        title: 'AI 3D Model Studio – Physica360',
-        description: 'Generate any custom interactive 3D science or engineering model from a text prompt with Gemini Web Research.',
-        path: '/create',
-      };
-    }
-    if (viewMode === 'sandbox') {
-      return {
-        title: `${activeSpec.title} – Interactive 3D Studio | Physica360`,
-        description: activeSpec.subtitle,
-        path: '/studio',
-      };
-    }
-    if (viewMode === 'model' && resolvedModelPage) {
-      return {
-        title: `${resolvedModelPage.spec.title} (3D Interactive Model) – Physica360`,
-        description: resolvedModelPage.spec.subtitle,
-        path: `/model/${resolvedModelPage.slug}`,
-        image: resolvedModelPage.ogImage,
-        imageAlt: `${resolvedModelPage.spec.title} interactive 3D simulation preview`,
-        jsonLd: {
-          '@context': 'https://schema.org',
-          '@type': 'LearningResource',
-          name: resolvedModelPage.spec.title,
-          description: resolvedModelPage.spec.explanation || resolvedModelPage.spec.subtitle,
-          educationalLevel: resolvedModelPage.gradeLevel || 'High School & University',
-          learningResourceType: 'Interactive 3D Simulation',
-          url: `${SITE_URL}/model/${resolvedModelPage.slug}`,
-          image: `${SITE_URL}${resolvedModelPage.ogImage}`,
-          isPartOf: { '@type': 'WebSite', name: 'Physica360', url: `${SITE_URL}/` },
-        },
-      };
-    }
-    return {
-      title: 'Physica360 | Interactive 3D Physics, Anatomy & Engineering Studio',
-      description: 'Physica360: Explore 34+ interactive WebGL2 3D models—from rocket launches, jet engines, and human anatomy to black holes—or generate any custom 3D model with Gemini AI.',
-      path: '/',
-    };
-  }, [viewMode, adminModels.length, activeSpec.title, activeSpec.subtitle, resolvedModelPage]);
+  const seoConfig = useMemo(
+    () =>
+      resolveRouteSeo(
+        currentPath,
+        SITE_URL,
+        resolvedModelPage
+          ? {
+              title: resolvedModelPage.spec.title,
+              subtitle: resolvedModelPage.spec.subtitle,
+              category: resolvedModelPage.spec.category,
+              explanation: resolvedModelPage.spec.explanation,
+              ogImagePath: resolvedModelPage.ogImage,
+              slug: resolvedModelPage.slug,
+            }
+          : undefined
+      ),
+    [currentPath, resolvedModelPage]
+  );
 
   useSeo(seoConfig);
 
@@ -522,61 +544,37 @@ function AppContent() {
       PRESET_SHOWCASE.find((p) => p.spec.id === thumbPresetId) || PRESET_SHOWCASE[0];
     return (
       <div className="h-screen w-screen overflow-hidden bg-[#06060C]">
-        <ViewportCanvas
-          spec={targetPreset.spec}
-          params={targetPreset.spec.initialParams}
-          isPlaying={true}
-          timeScale={1}
-          showVectors={false}
-          showTrails={true}
-          showGrid={false}
-          autoRotate={false}
-          performanceMode={false}
-          className="h-full w-full"
-        />
+        <Suspense fallback={<PhysicaLoader subtitle="Loading 3D viewport..." />}>
+          <ViewportCanvas
+            spec={targetPreset.spec}
+            params={targetPreset.spec.initialParams}
+            isPlaying={true}
+            timeScale={1}
+            showVectors={false}
+            showTrails={true}
+            showGrid={false}
+            autoRotate={false}
+            performanceMode={false}
+            className="h-full w-full"
+          />
+        </Suspense>
       </div>
     );
   }
 
   if (siteLoading) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0A0A0B] text-white px-6">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 680px 420px at 50% 45%, rgba(139,92,246,0.16) 0%, transparent 72%)',
-          }}
-        />
-        <div className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
-          <div className="flex items-center justify-center">
-            <Logo variant="icon" size={120} animated />
-          </div>
-          <div className="mt-4 physica-fade-up">
-            <Logo variant="wordmark" size={44} showTagline />
-          </div>
-          <p className="mt-4 text-xs text-[#A5A6C2]">
-            {bootProgress < 48
-              ? 'Loading 34 procedural WebGL2 models...'
-              : bootProgress < 85
-                ? 'Warming Three.js physics & bloom shaders...'
-                : 'Entering Interactive 3D Hero Stage...'}
-          </p>
-          <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#6366F1] to-[#60A5FA] transition-all duration-500"
-              style={{ width: `${bootProgress}%` }}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setSiteLoading(false)}
-            className="mt-5 font-mono text-[11px] text-zinc-500 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
-          >
-            Skip loader →
-          </button>
-        </div>
-      </div>
+      <PhysicaLoader
+        progress={bootProgress}
+        subtitle={
+          bootProgress < 48
+            ? 'Loading 34 interactive 3D models...'
+            : bootProgress < 85
+              ? 'Warming WebGL2 physics & shaders...'
+              : 'Entering Physica360 Studio...'
+        }
+        onSkip={() => setSiteLoading(false)}
+      />
     );
   }
 
@@ -609,58 +607,75 @@ function AppContent() {
               offers={offers}
               adminModels={adminModels}
               onOpenAdmin={() => setShowAdminPanel(true)}
+              onNavigate={navigateToPath}
             />
         </div>
       ) : viewMode === 'library' ? (
-        <div key="library">
-          <LibraryView
-              onBackHome={() => navigateTo('landing')}
-              onOpenGenerator={openGeneratorPage}
-              onLaunchSandbox={handleLaunchSandbox}
-              onOpenPricing={() => setShowPricing(true)}
-              onOpenAuth={() => setShowAuthModal(true)}
-              onOpenProfile={() => setShowProfileSidebar(true)}
-              onSwitchAccount={() => void handleSwitchGoogleAccount()}
-              onLogout={() => {
-                void logout();
-                pushToast('info', 'You have been signed out.');
-              }}
-              currentUser={currentUser}
-              savedModels={savedModels}
-              adminModels={adminModels}
-              onOpenAdmin={() => setShowAdminPanel(true)}
-              buildsUsed={buildsUsed}
-              maxFreeBuilds={MAX_FREE_BUILDS}
-            />
-        </div>
-      ) : viewMode === 'model' ? (
-        <div key={`model-${activeModelSlug}`}>
-          {resolvedModelPage ? (
-            <ModelPage
-              spec={resolvedModelPage.spec}
-              keyEquation={resolvedModelPage.keyEquation}
-              domainNote={resolvedModelPage.domainNote}
-              gradeLevel={resolvedModelPage.gradeLevel}
-              onBackToLibrary={() => navigateTo('library')}
-              onLaunchStudio={handleLaunchSandbox}
-              onOpenGenerator={openGeneratorPage}
-            />
+        <Suspense fallback={<PhysicaLoader subtitle="Loading 3D Model Library..." />}>
+          <div key="library">
+            <LibraryView
+                onBackHome={() => navigateTo('landing')}
+                onOpenGenerator={openGeneratorPage}
+                onLaunchSandbox={handleLaunchSandbox}
+                onOpenPricing={() => setShowPricing(true)}
+                onOpenAuth={() => setShowAuthModal(true)}
+                onOpenProfile={() => setShowProfileSidebar(true)}
+                onSwitchAccount={() => void handleSwitchGoogleAccount()}
+                onLogout={() => {
+                  void logout();
+                  pushToast('info', 'You have been signed out.');
+                }}
+                currentUser={currentUser}
+                savedModels={savedModels}
+                adminModels={adminModels}
+                onOpenAdmin={() => setShowAdminPanel(true)}
+                buildsUsed={buildsUsed}
+                maxFreeBuilds={MAX_FREE_BUILDS}
+              />
+          </div>
+        </Suspense>
+      ) : viewMode === 'topic' ? (
+        (() => {
+          const topic = getTopicBySlug(activeModelSlug);
+          return topic ? (
+            <TopicPage topic={topic} adminModels={adminModels} onNavigate={navigateToPath} />
           ) : (
-            <div className="flex min-h-screen flex-col items-center justify-center bg-[#06060C] px-6 text-center text-white">
-              <h1 className="text-2xl font-bold">3D Model Not Found</h1>
-              <p className="mt-2 text-sm text-[#A5A6C2]">
-                This 3D model could not be found. Browse our full 3D Library to explore all exhibits.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigateTo('library')}
-                className="mt-5 rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-violet-100 cursor-pointer"
-              >
-                Browse 3D Library
-              </button>
-            </div>
-          )}
-        </div>
+            <NotFoundPage onNavigate={navigateToPath} />
+          );
+        })()
+      ) : viewMode === 'learn' ? (
+        (() => {
+          const guide = LEARN_GUIDES.find((g) => g.slug === activeModelSlug);
+          return guide ? (
+            <LearnPage guide={guide} onNavigate={navigateToPath} />
+          ) : (
+            <NotFoundPage onNavigate={navigateToPath} />
+          );
+        })()
+      ) : viewMode === 'about' || viewMode === 'privacy' || viewMode === 'terms' ? (
+        <StaticInfoPage page={viewMode} onNavigate={navigateToPath} />
+      ) : viewMode === 'notfound' ? (
+        <NotFoundPage onNavigate={navigateToPath} />
+      ) : viewMode === 'model' ? (
+        <Suspense fallback={<PhysicaLoader subtitle="Loading 3D Model Explainer..." />}>
+          <div key={`model-${activeModelSlug}`}>
+            {resolvedModelPage ? (
+              <ModelPage
+                spec={resolvedModelPage.spec}
+                slug={resolvedModelPage.slug}
+                keyEquation={resolvedModelPage.keyEquation}
+                domainNote={resolvedModelPage.domainNote}
+                gradeLevel={resolvedModelPage.gradeLevel}
+                onNavigate={navigateToPath}
+                onBackToLibrary={() => navigateTo('library')}
+                onLaunchStudio={handleLaunchSandbox}
+                onOpenGenerator={openGeneratorPage}
+              />
+            ) : (
+              <NotFoundPage onNavigate={navigateToPath} />
+            )}
+          </div>
+        </Suspense>
       ) : viewMode === 'generator' ? (
         <div
           key="generator"
@@ -872,7 +887,8 @@ function AppContent() {
         </div>
       ) : (
         <div key="sandbox">
-          <StudioSandbox
+          <Suspense fallback={<PhysicaLoader subtitle="Loading 3D Simulation Studio..." />}>
+            <StudioSandbox
               spec={activeSpec}
               params={params}
               isPlaying={isPlaying}
@@ -903,7 +919,16 @@ function AppContent() {
               onOpenGenerator={() => openGeneratorPage()}
               adminModels={adminModels}
             />
+          </Suspense>
         </div>
+      )}
+
+      {isGenerating && (
+        <PhysicaLoader
+          fullScreen
+          title="Synthesizing 3D Model"
+          subtitle="Researching anatomy, physics & procedural geometry..."
+        />
       )}
 
       {/* Omnipresent Corner Encouragement Pill across Home & Library pages */}

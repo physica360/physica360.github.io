@@ -3,4 +3,4 @@ Allow: /
 Disallow: /api/
 Disallow: /admin
 
-Sitemap: https://kinetix3d.app/sitemap.xml
+Sitemap: https://physica360.github.io/sitemap.xml

@@ -25,16 +25,16 @@ export function Logo({
 }: LogoProps) {
   const rawId = useId();
   const uid = rawId.replace(/:/g, '');
-  const gradA = `p360-ga-${uid}`;
-  const gradB = `p360-gb-${uid}`;
-  const gradOrbit = `p360-go-${uid}`;
-  const gradNum = `p360-gn-${uid}`;
-  const glowId = `p360-glow-${uid}`;
+  const stemId = `mp-s-${uid}`;
+  const outerId = `mp-o-${uid}`;
+  const innerId = `mp-i-${uid}`;
+  const edgeId = `mp-e-${uid}`;
+  const glowId = `mp-g-${uid}`;
 
   const iconPx = typeof size === 'number' ? size : SIZE_MAP[size];
   const isCompact = iconPx <= 28;
 
-  const ribbonIcon = (
+  const mobiusIcon = (
     <svg
       width={iconPx}
       height={iconPx}
@@ -46,20 +46,24 @@ export function Logo({
       className={`shrink-0 ${animated ? 'physica-logo-pulse' : ''}`}
     >
       <defs>
-        <linearGradient id={gradA} x1="12" y1="14" x2="108" y2="106" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#8B5CF6" />
-          <stop offset="50%" stopColor="#6366F1" />
-          <stop offset="100%" stopColor="#60A5FA" />
+        <linearGradient id={stemId} x1="22" y1="22" x2="48" y2="104" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#C084FC" />
+          <stop offset="50%" stopColor="#8B5CF6" />
+          <stop offset="100%" stopColor="#5B21B6" />
         </linearGradient>
-        <linearGradient id={gradB} x1="104" y1="18" x2="16" y2="102" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#60A5FA" />
-          <stop offset="55%" stopColor="#8B5CF6" />
-          <stop offset="100%" stopColor="#6366F1" />
+        <linearGradient id={outerId} x1="28" y1="14" x2="98" y2="86" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E9D5FF" />
+          <stop offset="38%" stopColor="#A855F7" />
+          <stop offset="100%" stopColor="#6D28D9" />
         </linearGradient>
-        <linearGradient id={gradOrbit} x1="10" y1="86" x2="110" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.25" />
-          <stop offset="50%" stopColor="#60A5FA" stopOpacity="0.88" />
-          <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.3" />
+        <linearGradient id={innerId} x1="88" y1="30" x2="36" y2="88" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7C3AED" />
+          <stop offset="60%" stopColor="#4C1D95" />
+          <stop offset="100%" stopColor="#3B0764" />
+        </linearGradient>
+        <linearGradient id={edgeId} x1="24" y1="92" x2="42" y2="106" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#DDD6FE" />
+          <stop offset="100%" stopColor="#7C3AED" />
         </linearGradient>
         {!isCompact && (
           <filter id={glowId} x="-25%" y="-25%" width="150%" height="150%">
@@ -72,52 +76,31 @@ export function Logo({
         )}
       </defs>
 
-      {/* Orbit ring & circling dots */}
-      <g className={animated ? 'physica-orbit-spin' : ''} style={{ transformOrigin: '60px 60px' }}>
-        <ellipse
-          cx="60"
-          cy="60"
-          rx="50"
-          ry="26"
-          transform="rotate(-32 60 60)"
-          stroke={`url(#${gradOrbit})`}
-          strokeWidth={isCompact ? '2.2' : '1.2'}
+      <g filter={!isCompact ? `url(#${glowId})` : undefined}>
+        <path
+          d="M40 46 C42 29 56 22 72 28 C88 34 95 52 87 68 C79 84 58 88 44 77 L44 61 C53 71 67 69 72 59 C77 49 71 39 60 39 C51 39 45 45 44 54 Z"
+          fill={`url(#${innerId})`}
         />
-        <circle cx="96" cy="31" r={isCompact ? '4.5' : '3.4'} fill="#60A5FA" filter={!isCompact ? `url(#${glowId})` : undefined} />
-        {!isCompact && <circle cx="96" cy="31" r="1.4" fill="#FFFFFF" />}
+        <path
+          d="M25 54 C25 25 48 12 73 18 C96 24 106 49 97 72 C88 94 61 98 44 86 L44 68 C56 79 75 76 81 62 C87 48 78 33 62 32 C47 31 38 41 38 56 Z"
+          fill={`url(#${outerId})`}
+        />
+        <path
+          d="M25 50 C25 32 35 20 48 16 L43 32 C39 36 38 44 38 56 L38 103 L25 94 Z"
+          fill={`url(#${stemId})`}
+        />
         {!isCompact && (
           <>
-            <circle cx="17" cy="67" r="2.6" fill="#8B5CF6" filter={`url(#${glowId})`} />
-            <circle cx="17" cy="67" r="1.0" fill="#E9D5FF" />
-          </>
-        )}
-      </g>
-
-      {/* Multi-strand ribbon loop */}
-      <g
-        className={animated ? 'physica-ribbon-spin' : ''}
-        style={{ transformOrigin: '60px 60px' }}
-        filter={!isCompact ? `url(#${glowId})` : undefined}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {isCompact ? (
-          <>
-            <path d="M56 18 C83 18 99 38 88 60 C77 82 38 88 30 64 C22 41 46 28 68 38 C91 49 96 79 75 95 C52 111 24 97 27 70 C30 44 36 18 56 18 Z" stroke={`url(#${gradA})`} strokeWidth="4.6" />
-            <path d="M59 24.5 C77 24.5 90 41 80.5 60 C71 79 44 82 37.5 64 C31 46.5 49 35.5 66.5 44 C85 53 88.5 76 72 89 C55 102 33 91 34.5 70 C36 49.5 42 24.5 59 24.5 Z" stroke={`url(#${gradB})`} strokeWidth="4.0" opacity="0.92" />
-            <path d="M61 31 C73.5 31 84 43 75.5 60 C67 77 48 78 42.5 64 C37 49.5 51 40.5 65.5 48 C81 56 83.5 74 70 85 C57 96 39 87 39.5 70 C40 52.5 46 31 61 31 Z" stroke="#A78BFA" strokeWidth="3.4" opacity="0.85" />
-          </>
-        ) : (
-          <>
-            <path d="M58 23 C79 23 93 40 83 60 C73 80 42 84 35 64 C28 45 48 33 67 42 C87 51 91 77 73 91 C54 105 30 93 32 70 C34 48 40 23 58 23 Z" stroke={`url(#${gradA})`} strokeWidth="1.35" opacity="0.95" />
-            <path d="M59 25.5 C77 25.5 90 41 80.5 60 C71 79 44 82 37.5 64 C31 46.5 49 35.5 66.5 44 C85 53 88.5 76 72 89 C55 102 33 91 34.5 70 C36 49.5 42 25.5 59 25.5 Z" stroke={`url(#${gradB})`} strokeWidth="1.15" opacity="0.88" />
-            <path d="M60 28 C75 28 87 42 78 60 C69 78 46 80 40 64 C34 48 50 38 66 46 C83 54.5 86 75 71 87 C56 99 36 89 37 70 C38 51 44 28 60 28 Z" stroke={`url(#${gradA})`} strokeWidth="1.05" opacity="0.82" />
-            <path d="M61 30.5 C73.5 30.5 84 43 75.5 60 C67 77 48 78 42.5 64 C37 49.5 51 40.5 65.5 48 C81 56 83.5 74 70 85 C57 96 39 87 39.5 70 C40 52.5 46 30.5 61 30.5 Z" stroke={`url(#${gradB})`} strokeWidth="0.95" opacity="0.75" />
-            <path d="M57 20.5 C81 20.5 96 39 85.5 60 C75 81 40 86 32.5 64 C25 43 47 30.5 67.5 40 C89 50 93.5 78 74 93 C53 108 27 95 29.5 70 C32 46 38 20.5 57 20.5 Z" stroke={`url(#${gradB})`} strokeWidth="1.15" opacity="0.85" />
-            <path d="M56 18 C83 18 99 38 88 60 C77 82 38 88 30 64 C22 41 46 28 68 38 C91 49 96 79 75 95 C52 111 24 97 27 70 C30 44 36 18 56 18 Z" stroke={`url(#${gradA})`} strokeWidth="1.0" opacity="0.72" />
-            <path d="M55 15.8 C85 15.8 101.5 37 90.5 60 C79 83 36 90 27.8 64 C19.5 39 45 25.5 68.5 36 C93 48 98.5 80 76 97 C51 114 21.5 99 24.5 70 C28 42 34 15.8 55 15.8 Z" stroke={`url(#${gradB})`} strokeWidth="0.85" opacity="0.58" />
-            <path d="M62 33 C72 33 81 44 73 60 C65 76 50 76 45 64 C40 51 52 43 65 50 C79 57.5 81 73 69 83 C58 93 42 85 42 70 C42 54 48 33 62 33 Z" stroke={`url(#${gradA})`} strokeWidth="0.85" opacity="0.65" />
-            <path d="M58.5 24.2 C78 24.2 91.5 40.5 81.8 60 C72 79.5 43 83 36.2 64 C29.5 45.8 48.5 34.2 66.8 43 C86 52 89.8 76.5 72.5 90 C54.5 103.5 31.5 92 33.2 70 C35 48.8 41 24.2 58.5 24.2 Z" stroke="#C4B5FD" strokeWidth="0.7" opacity="0.55" />
+            <path
+              d="M25 94 L38 103 L44 97 L44 52 C44 43 48 36 55 33 L42 32 C38 36 38 44 38 56 L38 103 Z"
+              fill={`url(#${edgeId})`}
+              opacity="0.9"
+            />
+            <path
+              d="M31 33 C42 18 65 14 82 23 C70 19 52 21 41 34 Z"
+              fill="#F3E8FF"
+              opacity="0.72"
+            />
           </>
         )}
       </g>
@@ -127,7 +110,7 @@ export function Logo({
   if (variant === 'icon') {
     return (
       <span className={`inline-flex items-center justify-center shrink-0 ${className}`}>
-        {ribbonIcon}
+        {mobiusIcon}
       </span>
     );
   }
@@ -136,26 +119,25 @@ export function Logo({
   const wordmark = (
     <span className="inline-flex flex-col leading-none select-none">
       <span
-        className="inline-flex items-baseline tracking-tight whitespace-nowrap"
+        className="inline-flex items-baseline tracking-tight whitespace-nowrap font-display font-bold"
         style={{ fontSize: `${fontSizePx}px`, lineHeight: 1 }}
       >
-        <span className="font-display font-bold text-white">Physica</span>
+        <span className="text-white">Physica</span>
         <span
-          className="font-editorial italic font-normal bg-clip-text text-transparent"
+          className="bg-clip-text text-transparent"
           style={{
-            backgroundImage: 'linear-gradient(125deg, #A855F7 0%, #8B5CF6 48%, #60A5FA 100%)',
-            fontSize: '1.12em',
+            backgroundImage: 'linear-gradient(125deg, #F3E8FF 0%, #C084FC 48%, #7C3AED 100%)',
           }}
         >
-          360
+          360°
         </span>
       </span>
       {showTagline && (
         <span
-          className="mt-1 font-display uppercase text-zinc-400 tracking-[0.28em]"
-          style={{ fontSize: `${Math.max(8, Math.round(fontSizePx * 0.34))}px` }}
+          className="mt-1 font-display uppercase text-zinc-400 tracking-[0.26em] text-right"
+          style={{ fontSize: `${Math.max(9, Math.round(fontSizePx * 0.34))}px` }}
         >
-          SCIENCE IN <span className="text-[#8B5CF6] font-semibold">360</span>
+          SCIENCE IN 360
         </span>
       )}
     </span>
@@ -163,20 +145,7 @@ export function Logo({
 
   if (variant === 'wordmark') {
     return (
-      <span
-        role="img"
-        aria-label="Physica360"
-        className={`inline-flex items-center ${className}`}
-      >
-        {/* Hidden gradient ref fallback not needed since CSS gradient is crisp */}
-        <svg width="0" height="0" className="hidden" aria-hidden="true">
-          <defs>
-            <linearGradient id={gradNum} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#A855F7" />
-              <stop offset="100%" stopColor="#60A5FA" />
-            </linearGradient>
-          </defs>
-        </svg>
+      <span role="img" aria-label="Physica360" className={`inline-flex items-center ${className}`}>
         {wordmark}
       </span>
     );
@@ -188,7 +157,7 @@ export function Logo({
       aria-label="Physica360"
       className={`inline-flex items-center gap-2.5 shrink-0 ${className}`}
     >
-      {ribbonIcon}
+      {mobiusIcon}
       {wordmark}
     </span>
   );
