@@ -17,6 +17,7 @@
     "icons": "tsx scripts/generate-icons.ts"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "@google/genai": "^3.6.1",
     "@gsap/react": "^2.1.2",
     "@number-flow/react": "^0.6.2",
