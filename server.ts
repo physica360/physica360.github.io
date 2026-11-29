@@ -697,9 +697,55 @@ interface AuthRequest extends Request {
 }
 
 async function startServer() {
+  if (IS_PROD) {
+    const missing: string[] = [];
+    if (!process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()) {
+      missing.push('FIREBASE_SERVICE_ACCOUNT_JSON');
+    }
+    const geminiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!geminiKey || geminiKey === 'MY_GEMINI_API_KEY') {
+      missing.push('GEMINI_API_KEY');
+    }
+    if (!process.env.OWNER_EMAILS?.trim()) {
+      missing.push('OWNER_EMAILS');
+    }
+    if (missing.length > 0) {
+      console.error(
+        `[Physica360 Startup Error] Missing required production environment variable(s): ${missing.join(', ')}`
+      );
+    }
+  }
+
   const { auth: adminAuth, db: firestoreDb } = initFirebaseAdmin();
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+
+  // CORS (strictly allow ALLOWED_ORIGINS; defaults to https://physica360.github.io + localhost in non-prod)
+  const defaultAllowedOrigins = IS_PROD
+    ? ['https://physica360.github.io']
+    : ['https://physica360.github.io', 'http://localhost:3000', 'http://localhost:5173'];
+  const envAllowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const allowedOriginSet = new Set(
+    envAllowedOrigins.length > 0 ? envAllowedOrigins : defaultAllowedOrigins
+  );
+
+  app.use((req, res, next) => {
+    const origin = req.headers.origin?.replace(/\/+$/, '');
+    if (origin && allowedOriginSet.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    }
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
 
   // Security headers + Google Sign-In COOP
   app.use((_req, res, next) => {
@@ -722,16 +768,7 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req, res) => {
-    const configured = Boolean(
-      process.env.GEMINI_API_KEY &&
-        process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
-    );
-    res.json({
-      ok: true,
-      configured,
-      firebaseAdmin: Boolean(adminAuth && firestoreDb),
-      model: 'gemini-4-hydrogen',
-    });
+    res.json({ ok: true });
   });
 
   const normalizePrompt = (p: string) => p.toLowerCase().trim().replace(/[^a-z0-9]/g, ' ');
@@ -2145,17 +2182,27 @@ function synthesizeProceduralFallback(prompt: string) {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath, { index: false }));
-    app.get('*', async (req, res) => {
-      try {
-        const indexPath = path.join(distPath, 'index.html');
-        const rawHtml = fs.readFileSync(indexPath, 'utf-8');
-        const { html, isNotFound } = await injectRouteSeoHtml(rawHtml, req.originalUrl);
-        res.status(isNotFound ? 404 : 200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
-      } catch {
-        res.sendFile(path.join(distPath, 'index.html'));
-      }
-    });
+    const indexPath = path.join(distPath, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      app.use(express.static(distPath, { index: false }));
+      app.get('*', async (req, res) => {
+        try {
+          const rawHtml = fs.readFileSync(indexPath, 'utf-8');
+          const { html, isNotFound } = await injectRouteSeoHtml(rawHtml, req.originalUrl);
+          res.status(isNotFound ? 404 : 200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+        } catch {
+          res.sendFile(indexPath);
+        }
+      });
+    } else {
+      // Standalone API mode (e.g. Render free tier without dist/)
+      app.get('/', (_req, res) => {
+        res.json({ ok: true, service: 'physica360-api' });
+      });
+      app.use((_req, res) => {
+        res.status(404).json({ error: 'Not found (standalone API service).' });
+      });
+    }
   }
 
   app.listen(PORT, '0.0.0.0', () => {

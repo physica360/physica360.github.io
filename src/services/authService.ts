@@ -1,4 +1,5 @@
 import { auth } from '../firebase';
+import { apiFetch } from './apiClient';
 
 export interface UserProfile {
   id: string;
@@ -74,16 +75,8 @@ export async function getAuthHeaders(extra?: Record<string, string>): Promise<Re
   return headers;
 }
 
-export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
-  const existingHeaders =
-    init.headers instanceof Headers
-      ? Object.fromEntries(init.headers.entries())
-      : Array.isArray(init.headers)
-        ? Object.fromEntries(init.headers)
-        : (init.headers as Record<string, string> | undefined);
-
-  const headers = await getAuthHeaders(existingHeaders);
-  return fetch(input, { ...init, headers });
+export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  return apiFetch(input, init);
 }
 
 export function mapFirebaseAuthError(err: unknown): string {

@@ -11,6 +11,7 @@ import { PricingInteraction } from './components/ui/pricing-interaction';
 import { AuthModal } from './components/AuthModal';
 import { AuthProvider, useAuth, MAX_FREE_BUILDS } from './contexts/AuthContext';
 import { authFetch } from './services/authService';
+import { apiFetch, onSlowApiWakeup } from './services/apiClient';
 import { SITE_URL, toSlug } from './config/site';
 import { LEARN_GUIDES, getTopicBySlug, resolveRouteSeo } from './seo/seoConfig';
 import { useSeo } from './hooks/useSeo';
@@ -213,8 +214,8 @@ function AppContent() {
   const refreshAdminCatalog = useCallback(async () => {
     try {
       const [mRes, oRes] = await Promise.all([
-        fetch('/api/admin/models'),
-        fetch('/api/admin/offers'),
+        apiFetch('/api/admin/models'),
+        apiFetch('/api/admin/offers'),
       ]);
       if (mRes.ok) {
         const d = await mRes.json();
@@ -237,6 +238,12 @@ function AppContent() {
   useEffect(() => {
     void refreshAdminCatalog();
   }, [refreshAdminCatalog]);
+
+  useEffect(() => {
+    return onSlowApiWakeup((msg) => {
+      setToast({ id: Date.now(), tone: 'info', text: msg });
+    });
+  }, []);
 
   useEffect(() => {
     if (currentUser) {

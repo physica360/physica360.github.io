@@ -12,6 +12,7 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
+import { apiFetch } from '../services/apiClient';
 import {
   getStoredUser,
   saveUser,
@@ -162,7 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchMeFromServer = useCallback(
     async (fbUser: FirebaseUser): Promise<UserProfile> => {
       const token = await fbUser.getIdToken();
-      const res = await fetch('/api/me', {
+      const res = await apiFetch('/api/me', {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,
