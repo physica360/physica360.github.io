@@ -30,11 +30,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build static bundle
+      - name: Build static bundle & prerender SEO
         run: npm run build
 
-      - name: Add SPA 404 fallback for GitHub Pages
-        run: cp dist/index.html dist/404.html
+      - name: Verify SEO invariants
+        run: npm run seo:check
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
