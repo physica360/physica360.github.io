@@ -501,7 +501,7 @@ export function LibraryView({
                 item.spec.controls.forEach((c) => {
                   defaultParams[c.key] = c.defaultValue;
                 });
-                const modelHref = `/model/${toSlug(item.spec.id)}`;
+                const modelHref = `/model/${toSlug(item.spec.title)}`;
                 const handleOpenModel = (e: React.MouseEvent<HTMLAnchorElement>) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
