@@ -16,6 +16,10 @@ function main() {
   const indexableRoutes = [
     '/',
     '/library',
+    '/pricing',
+    '/for-institutes',
+    '/learn',
+    '/docs',
     '/create',
     '/studio',
     '/about',

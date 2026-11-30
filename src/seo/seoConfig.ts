@@ -316,6 +316,74 @@ function resolveRouteSeoRaw(
     };
   }
 
+  if (cleanPath === '/pricing') {
+    return {
+      title: 'Pricing for Institutes, Teachers & Students | Physica360',
+      description: fitDescription(
+        'Compare Free, Starter, and Pro institutional plans for Physica360—built for coaching institutes, schools, teachers, and JEE/NEET students.',
+        'Classroom seats, AI 3D builds, and GLB export.'
+      ),
+      canonical: `${cleanUrl}/pricing`,
+      robots: robotsIndex,
+      ogType: 'website',
+      ogImage: defaultOg,
+      ogImageAlt: 'Physica360 pricing plans for coaching institutes, teachers, and students',
+      h1: 'The 3D Physics Lab built for serious classrooms and coaching institutes',
+      jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
+    };
+  }
+
+  if (cleanPath === '/for-institutes' || cleanPath === '/education') {
+    return {
+      title: 'For Coaching Institutes & Schools | Physica360',
+      description: fitDescription(
+        'Discover how coaching institutes, schools, and STEM faculty use Physica360 3D simulations on smartboards and student devices.',
+        'Curriculum-aligned 3D science infrastructure.'
+      ),
+      canonical: `${cleanUrl}/for-institutes`,
+      robots: robotsIndex,
+      ogType: 'website',
+      ogImage: defaultOg,
+      ogImageAlt: 'Physica360 for coaching institutes and schools',
+      h1: 'Visual 3D Science Infrastructure for Coaching Institutes & Schools',
+      jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
+    };
+  }
+
+  if (cleanPath === '/docs' || cleanPath === '/guides') {
+    return {
+      title: 'Documentation & Teaching Handbook | Physica360',
+      description: fitDescription(
+        'Learn how to navigate the 3D viewport, use dissect and cross-section modes, run classroom quizzes, and prompt the AI 3D Studio.',
+        'Step-by-step Physica360 documentation.'
+      ),
+      canonical: `${cleanUrl}/docs`,
+      robots: robotsIndex,
+      ogType: 'website',
+      ogImage: defaultOg,
+      ogImageAlt: 'Physica360 documentation and teaching handbook',
+      h1: 'How to Teach, Study & Build with Physica360',
+      jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
+    };
+  }
+
+  if (cleanPath === '/learn') {
+    return {
+      title: 'Study Guides & 3D Curriculum Tracks | Physica360',
+      description: fitDescription(
+        'Browse Physica360 study guides and 3D curriculum tracks covering mechanics, electromagnetism, optics, space, and human anatomy.',
+        'Visual study guides for JEE, NEET, and university.'
+      ),
+      canonical: `${cleanUrl}/learn`,
+      robots: robotsIndex,
+      ogType: 'website',
+      ogImage: defaultOg,
+      ogImageAlt: 'Physica360 study guides and learning center',
+      h1: 'Study Guides & Interactive 3D Curriculum Tracks',
+      jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
+    };
+  }
+
   if (cleanPath === '/studio') {
     return {
       title: 'Interactive 3D Physics & Anatomy Studio | Physica360',
@@ -561,7 +629,18 @@ function withTrailingSlash(url: string): string {
   return `${url}/`;
 }
 
-export function resolveRouteSeo(routePath: string, siteUrl: string): RouteSeoResult {
-  const result = resolveRouteSeoRaw(routePath, siteUrl);
+export function resolveRouteSeo(
+  routePath: string,
+  siteUrl: string,
+  extraModel?: {
+    title: string;
+    subtitle: string;
+    category: string;
+    explanation?: string;
+    ogImagePath?: string;
+    slug?: string;
+  }
+): RouteSeoResult {
+  const result = resolveRouteSeoRaw(routePath, siteUrl, extraModel);
   return { ...result, canonical: withTrailingSlash(result.canonical) };
 }

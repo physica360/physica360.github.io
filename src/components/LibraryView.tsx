@@ -48,6 +48,7 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
 
 interface LibraryViewProps {
   onBackHome: () => void;
+  onNavigate: (path: string) => void;
   onOpenGenerator: (seedPrompt?: string) => void;
   onLaunchSandbox: (spec: SimulationSpec, initialParams?: Record<string, number>) => void;
   onOpenPricing: () => void;
@@ -75,6 +76,7 @@ const CATEGORIES = [
 
 export function LibraryView({
   onBackHome,
+  onNavigate,
   onOpenGenerator,
   onLaunchSandbox,
   onOpenPricing,
@@ -183,15 +185,19 @@ export function LibraryView({
               activeTextColor="#ffffff"
               items={[
                 { label: 'Home' },
-                { label: `3D Library (${combinedShowcase.length})` },
-                { label: 'AI Lab' },
+                { label: `Library (${combinedShowcase.length})` },
+                { label: 'For Institutes' },
+                { label: 'Docs' },
                 { label: 'Pricing' },
+                { label: 'AI Lab' },
               ]}
               onChange={(idx) => {
                 if (idx === 0) onBackHome();
                 else if (idx === 1) window.scrollTo({ top: 0, behavior: 'smooth' });
-                else if (idx === 2) onOpenGenerator();
-                else if (idx === 3) onOpenPricing();
+                else if (idx === 2) onNavigate('/for-institutes');
+                else if (idx === 3) onNavigate('/docs');
+                else if (idx === 4) onOpenPricing();
+                else if (idx === 5) onOpenGenerator();
               }}
             />
           </div>

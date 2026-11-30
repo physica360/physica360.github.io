@@ -200,6 +200,10 @@ function writeDiscoveryFiles() {
   const urls: Array<{ loc: string; lastmod: string; changefreq: string; priority: string; image?: string; imageTitle?: string }> = [
     { loc: `${SITE_URL}/`, lastmod: today, changefreq: 'weekly', priority: '1.0', image: `${SITE_URL}/og-default.jpg`, imageTitle: 'Physica360 3D Model Explainer Studio' },
     { loc: `${SITE_URL}/library/`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${SITE_URL}/pricing/`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${SITE_URL}/for-institutes/`, lastmod: today, changefreq: 'weekly', priority: '0.85' },
+    { loc: `${SITE_URL}/learn/`, lastmod: today, changefreq: 'weekly', priority: '0.85' },
+    { loc: `${SITE_URL}/docs/`, lastmod: today, changefreq: 'monthly', priority: '0.8' },
     { loc: `${SITE_URL}/gallery/`, lastmod: today, changefreq: 'weekly', priority: '0.8' },
     { loc: `${SITE_URL}/create/`, lastmod: today, changefreq: 'monthly', priority: '0.8' },
     { loc: `${SITE_URL}/studio/`, lastmod: today, changefreq: 'monthly', priority: '0.7' },
@@ -350,6 +354,10 @@ function main() {
   const routes = [
     '/',
     '/library',
+    '/pricing',
+    '/for-institutes',
+    '/learn',
+    '/docs',
     '/create',
     '/studio',
     '/about',

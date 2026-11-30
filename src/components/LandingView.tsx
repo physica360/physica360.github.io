@@ -290,15 +290,21 @@ export function LandingView({
               activeTextColor="#ffffff"
               items={[
                 { label: 'Home' },
-                { label: `3D Library (${totalModelCount})` },
-                { label: 'AI Lab' },
+                { label: `Library (${totalModelCount})` },
+                { label: 'Learn' },
+                { label: 'For Institutes' },
+                { label: 'Docs' },
                 { label: 'Pricing' },
+                { label: 'AI Lab' },
               ]}
               onChange={(idx) => {
                 if (idx === 0) window.scrollTo({ top: 0, behavior: 'smooth' });
                 else if (idx === 1) onOpenLibrary();
-                else if (idx === 2) onOpenGenerator();
-                else if (idx === 3) onOpenPricing();
+                else if (idx === 2) onNavigate?.('/learn');
+                else if (idx === 3) onNavigate?.('/for-institutes');
+                else if (idx === 4) onNavigate?.('/docs');
+                else if (idx === 5) onOpenPricing();
+                else if (idx === 6) onOpenGenerator();
               }}
             />
           </div>
@@ -1303,11 +1309,20 @@ export function LandingView({
             <a href="/library" onClick={(e) => handleLinkClick(e, '/library')} className="hover:text-white">
               3D Library
             </a>
+            <a href="/for-institutes" onClick={(e) => handleLinkClick(e, '/for-institutes')} className="hover:text-white">
+              For Institutes
+            </a>
+            <a href="/pricing" onClick={(e) => handleLinkClick(e, '/pricing')} className="hover:text-white">
+              Pricing
+            </a>
+            <a href="/learn" onClick={(e) => handleLinkClick(e, '/learn')} className="hover:text-white">
+              Learn
+            </a>
+            <a href="/docs" onClick={(e) => handleLinkClick(e, '/docs')} className="hover:text-white">
+              Docs
+            </a>
             <a href="/topics/mechanics" onClick={(e) => handleLinkClick(e, '/topics/mechanics')} className="hover:text-white">
               Topics
-            </a>
-            <a href="/learn/what-is-a-3d-model-explainer" onClick={(e) => handleLinkClick(e, '/learn/what-is-a-3d-model-explainer')} className="hover:text-white">
-              Learn
             </a>
             <a href="/create" onClick={(e) => handleLinkClick(e, '/create')} className="hover:text-white">
               AI Studio

@@ -7,7 +7,10 @@ import { StaticInfoPage } from './components/StaticInfoPage';
 import { NotFoundPage } from './components/NotFoundPage';
 import { PhysicaLoader } from './components/PhysicaLoader';
 import { Toast, type ToastMessage } from './components/Toast';
-import { PricingInteraction } from './components/ui/pricing-interaction';
+import { PricingPage } from './components/PricingPage';
+import { ForInstitutesPage } from './components/ForInstitutesPage';
+import { DocsPage } from './components/DocsPage';
+import { LearnIndexPage } from './components/LearnIndexPage';
 import { AuthModal } from './components/AuthModal';
 import { AuthProvider, useAuth, MAX_FREE_BUILDS } from './contexts/AuthContext';
 import { authFetch } from './services/authService';
@@ -49,6 +52,10 @@ type ViewMode =
   | 'model'
   | 'topic'
   | 'learn'
+  | 'learn-index'
+  | 'pricing'
+  | 'for-institutes'
+  | 'docs'
   | 'about'
   | 'privacy'
   | 'terms'
@@ -76,10 +83,14 @@ function resolveRouteFromLocation(): { mode: ViewMode; slug: string; path: strin
 
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   if (pathname === '/') return { mode: 'landing', slug: '', path: '/' };
-  if (pathname === '/create' || pathname === '/generator') return { mode: 'generator', slug: '', path: '/create' };
+  if (pathname === '/create' || pathname === '/generator' || pathname === '/pro') return { mode: 'generator', slug: '', path: '/create' };
   if (pathname === '/library' || pathname === '/models') return { mode: 'library', slug: '', path: '/library' };
   if (pathname === '/studio' || pathname === '/sandbox') return { mode: 'sandbox', slug: '', path: '/studio' };
-  if (pathname === '/about') return { mode: 'about', slug: '', path: '/about' };
+  if (pathname === '/pricing') return { mode: 'pricing', slug: '', path: '/pricing' };
+  if (pathname === '/for-institutes' || pathname === '/education') return { mode: 'for-institutes', slug: '', path: '/for-institutes' };
+  if (pathname === '/docs' || pathname === '/guides') return { mode: 'docs', slug: '', path: '/docs' };
+  if (pathname === '/learn') return { mode: 'learn-index', slug: '', path: '/learn' };
+  if (pathname === '/about' || pathname === '/vision') return { mode: 'about', slug: '', path: '/about' };
   if (pathname === '/privacy') return { mode: 'privacy', slug: '', path: '/privacy' };
   if (pathname === '/terms') return { mode: 'terms', slug: '', path: '/terms' };
   if (pathname.startsWith('/model/')) {
@@ -136,6 +147,10 @@ function AppContent() {
       if (mode === 'generator') navigateToPath('/create');
       else if (mode === 'library') navigateToPath('/library');
       else if (mode === 'sandbox') navigateToPath('/studio');
+      else if (mode === 'pricing') navigateToPath('/pricing');
+      else if (mode === 'for-institutes') navigateToPath('/for-institutes');
+      else if (mode === 'docs') navigateToPath('/docs');
+      else if (mode === 'learn-index') navigateToPath('/learn');
       else if (mode === 'model' && slug) navigateToPath(`/model/${encodeURIComponent(slug)}`);
       else if (mode === 'topic' && slug) navigateToPath(`/topics/${encodeURIComponent(slug)}`);
       else if (mode === 'learn' && slug) navigateToPath(`/learn/${encodeURIComponent(slug)}`);
@@ -177,7 +192,6 @@ function AppContent() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const [showPricing, setShowPricing] = useState(false);
   const [showProfileSidebar, setShowProfileSidebar] = useState(false);
 
   // Theme Management (Dark Obsidian Void vs Clean Laboratory Light)
@@ -352,7 +366,7 @@ function AppContent() {
           'error',
           'Free trial limit reached (2/2 models synthesized). Please select a subscription plan to continue creating 3D models.'
         );
-        setShowPricing(true);
+        navigateTo('pricing');
         return;
       }
 
@@ -375,7 +389,7 @@ function AppContent() {
           if (res.status === 401) {
             setShowAuthModal(true);
           } else if (res.status === 402) {
-            setShowPricing(true);
+            navigateTo('pricing');
           }
           const friendlyMsg =
             payload.message ||
@@ -401,7 +415,7 @@ function AppContent() {
           if (nextCount >= maxFreeBuilds) {
             setTimeout(() => {
               pushToast('info', 'You have utilized all 2 free model generations. Upgrade to unlock unlimited builds.');
-              setShowPricing(true);
+              navigateTo('pricing');
             }, 3000);
           }
         }
@@ -596,7 +610,7 @@ function AppContent() {
               isGenerating={isGenerating}
               onLaunchSandbox={handleLaunchSandbox}
               onGeneratePrompt={handleGeneratePrompt}
-              onOpenPricing={() => setShowPricing(true)}
+              onOpenPricing={() => navigateTo('pricing')}
               theme={theme}
               onToggleTheme={toggleTheme}
               currentUser={currentUser}
@@ -623,9 +637,10 @@ function AppContent() {
           <div key="library">
             <LibraryView
                 onBackHome={() => navigateTo('landing')}
+                onNavigate={navigateToPath}
                 onOpenGenerator={openGeneratorPage}
                 onLaunchSandbox={handleLaunchSandbox}
-                onOpenPricing={() => setShowPricing(true)}
+                onOpenPricing={() => navigateTo('pricing')}
                 onOpenAuth={() => setShowAuthModal(true)}
                 onOpenProfile={() => setShowProfileSidebar(true)}
                 onSwitchAccount={() => void handleSwitchGoogleAccount()}
@@ -642,6 +657,35 @@ function AppContent() {
               />
           </div>
         </Suspense>
+      ) : viewMode === 'pricing' ? (
+        <PricingPage
+          onNavigate={navigateToPath}
+          currentUser={currentUser}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenProfile={() => setShowProfileSidebar(true)}
+          onSelectPlan={(planName) => pushToast('info', `Selected ${planName}.`)}
+        />
+      ) : viewMode === 'for-institutes' ? (
+        <ForInstitutesPage
+          onNavigate={navigateToPath}
+          currentUser={currentUser}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenProfile={() => setShowProfileSidebar(true)}
+        />
+      ) : viewMode === 'docs' ? (
+        <DocsPage
+          onNavigate={navigateToPath}
+          currentUser={currentUser}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenProfile={() => setShowProfileSidebar(true)}
+        />
+      ) : viewMode === 'learn-index' ? (
+        <LearnIndexPage
+          onNavigate={navigateToPath}
+          currentUser={currentUser}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenProfile={() => setShowProfileSidebar(true)}
+        />
       ) : viewMode === 'topic' ? (
         (() => {
           const topic = getTopicBySlug(activeModelSlug);
@@ -743,7 +787,7 @@ function AppContent() {
                       navigateTo('landing');
                       pushToast('info', 'Signed out and exited AI Lab.');
                     }}
-                    onOpenPricing={() => setShowPricing(true)}
+                    onOpenPricing={() => navigateTo('pricing')}
                   />
                 </div>
 
@@ -785,7 +829,7 @@ function AppContent() {
                         }}
                         onOpenPricing={() => {
                           setMobileCreatorMenu(false);
-                          setShowPricing(true);
+                          navigateTo('pricing');
                         }}
                       />
                     </div>
@@ -833,7 +877,7 @@ function AppContent() {
                         onChange={(idx) => {
                           if (idx === 0) navigateTo('landing');
                           else if (idx === 1) navigateTo('library');
-                          else if (idx === 3) setShowPricing(true);
+                          else if (idx === 3) navigateTo('pricing');
                         }}
                       />
                     </div>
@@ -846,7 +890,7 @@ function AppContent() {
                         </div>
                       ) : (
                         <button
-                          onClick={() => setShowPricing(true)}
+                          onClick={() => navigateTo('pricing')}
                           className="text-xs px-3 py-1 rounded-full border border-violet-500/25 bg-violet-950/30 text-violet-300 hover:text-white hover:border-violet-500/50 transition-all cursor-pointer"
                         >
                           <span className="font-mono">
@@ -881,7 +925,7 @@ function AppContent() {
                       isGenerating={isGenerating}
                       onPromptSubmit={handleGeneratePrompt}
                       onBack={() => navigateTo('landing')}
-                      onOpenPricing={() => setShowPricing(true)}
+                      onOpenPricing={() => navigateTo('pricing')}
                       buildsUsed={buildsUsed}
                       maxFreeBuilds={MAX_FREE_BUILDS}
                       isOwner={isOwner}
@@ -923,7 +967,7 @@ function AppContent() {
               onGeneratePrompt={handleGeneratePrompt}
               onTelemetry={setTelemetry}
               onOpenAuth={() => setShowAuthModal(true)}
-              onOpenPricing={() => setShowPricing(true)}
+              onOpenPricing={() => navigateTo('pricing')}
               onOpenGenerator={() => openGeneratorPage()}
               adminModels={adminModels}
             />
@@ -981,7 +1025,7 @@ function AppContent() {
               maxFreeBuilds={MAX_FREE_BUILDS}
               onOpenPricing={() => {
                 setShowProfileSidebar(false);
-                setShowPricing(true);
+                navigateTo('pricing');
               }}
               onOpenLibrary={() => {
                 setShowProfileSidebar(false);
@@ -1001,31 +1045,6 @@ function AppContent() {
               onOpenGenerator={() => {
                 setShowProfileSidebar(false);
                 openGeneratorPage();
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Pricing Modal Pop-up */}
-      {showPricing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative max-w-sm w-full">
-            <button
-              onClick={() => setShowPricing(false)}
-              className="absolute -top-10 right-0 p-1.5 rounded-full bg-white/10 text-[#8A8A93] hover:text-white transition-colors"
-              aria-label="Close pricing popup"
-            >
-              <X className="size-4" />
-            </button>
-            <PricingInteraction
-              starterMonth={12}
-              starterAnnual={9.6}
-              proMonth={29}
-              proAnnual={23.2}
-              onSelectPlan={(plan, period) => {
-                pushToast('success', `Selected ${plan} (${period}) tier.`);
-                setShowPricing(false);
               }}
             />
           </div>
