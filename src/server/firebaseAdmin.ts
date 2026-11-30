@@ -66,6 +66,11 @@ export function initFirebaseAdmin(): {
 
     cachedAuth = getAuth(cachedApp);
     cachedDb = getFirestore(cachedApp);
+    try {
+      cachedDb.settings({ ignoreUndefinedProperties: true });
+    } catch {
+      // settings() may only be called once before first use
+    }
 
     console.log('[KINETIX 3D] Firebase Admin SDK & Firestore initialized.');
     return { app: cachedApp, auth: cachedAuth, db: cachedDb };

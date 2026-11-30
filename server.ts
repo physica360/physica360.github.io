@@ -1136,7 +1136,8 @@ async function startServer() {
     const slug = toSlug(typeof model.slug === 'string' && model.slug ? model.slug : cleanTitle) || id;
     const nowIso = new Date().toISOString();
 
-    const allowedEntry = {
+    const rawThumb = typeof model.thumbnail === 'string' ? model.thumbnail.trim() : '';
+    const allowedEntry: Record<string, unknown> = {
       id,
       slug,
       title: cleanTitle,
@@ -1153,12 +1154,20 @@ async function startServer() {
       theme: model.theme && typeof model.theme === 'object' ? model.theme : { accentHex: '#38BDF8', secondaryHex: '#A855F7', backgroundHex: '#06060C', showGrid: true, showStars: true },
       initialParams: model.initialParams && typeof model.initialParams === 'object' ? model.initialParams : { driveSpeed: 1.0, oscAmp: 1.0 },
       generatedCode: cleanCode,
-      thumbnail: typeof model.thumbnail === 'string' ? model.thumbnail.slice(0, 1500000) : undefined,
+      ...(rawThumb ? { thumbnail: rawThumb } : {}),
       isAdminAdded: true,
       active: true,
       createdAt: typeof model.createdAt === 'string' ? model.createdAt : nowIso,
       updatedAt: nowIso,
     };
+
+    const docBytes = Buffer.byteLength(JSON.stringify(allowedEntry), 'utf8');
+    if (docBytes > 800_000) {
+      res.status(400).json({
+        error: `Model document is too large (${Math.round(docBytes / 1024)} KB > 800 KB limit). Compress or use a smaller thumbnail.`,
+      });
+      return;
+    }
 
     try {
       await firestoreDb.collection('siteModels').doc(id).set(allowedEntry, { merge: true });
@@ -1171,7 +1180,8 @@ async function startServer() {
       res.json({ ok: true, model: allowedEntry, models });
     } catch (err) {
       console.error('[POST /api/admin/models]', err);
-      res.status(500).json({ error: 'Failed to save model to Firestore.' });
+      const detail = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: `Failed to save model to Firestore: ${detail}` });
     }
   });
 
@@ -1195,7 +1205,8 @@ async function startServer() {
       res.json({ ok: true, models });
     } catch (err) {
       console.error('[DELETE /api/admin/models]', err);
-      res.status(500).json({ error: 'Failed to delete model.' });
+      const detail = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: `Failed to delete model: ${detail}` });
     }
   });
 
@@ -1250,7 +1261,8 @@ async function startServer() {
       res.json({ ok: true, offer: entry, offers });
     } catch (err) {
       console.error('[POST /api/admin/offers]', err);
-      res.status(500).json({ error: 'Failed to save offer.' });
+      const detail = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: `Failed to save offer: ${detail}` });
     }
   });
 
@@ -1269,7 +1281,8 @@ async function startServer() {
       res.json({ ok: true, offers });
     } catch (err) {
       console.error('[DELETE /api/admin/offers]', err);
-      res.status(500).json({ error: 'Failed to delete offer.' });
+      const detail = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: `Failed to delete offer: ${detail}` });
     }
   });
 

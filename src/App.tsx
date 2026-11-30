@@ -1055,10 +1055,13 @@ function AppContent() {
             const res = await authFetch(`/api/admin/models/${encodeURIComponent(id)}`, {
               method: 'DELETE',
             });
-            if (res.ok) {
-              await refreshAdminCatalog();
-              pushToast('info', 'Removed custom 3D model from Library.');
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              pushToast('error', data.error || 'Failed to delete model');
+              throw new Error(data.error || 'Failed to delete model');
             }
+            await refreshAdminCatalog();
+            pushToast('info', 'Removed custom 3D model from Library.');
           }}
           onLaunchModel={(model) => handleLaunchSandbox(model)}
           onSaveOffer={async (offer) => {
@@ -1067,19 +1070,25 @@ function AppContent() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ offer }),
             });
-            if (res.ok) {
-              await refreshAdminCatalog();
-              pushToast('success', `Updated homepage offer "${offer.title}"!`);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              pushToast('error', data.error || 'Failed to save offer');
+              throw new Error(data.error || 'Failed to save offer');
             }
+            await refreshAdminCatalog();
+            pushToast('success', `Updated homepage offer "${offer.title}"!`);
           }}
           onDeleteOffer={async (id) => {
             const res = await authFetch(`/api/admin/offers/${encodeURIComponent(id)}`, {
               method: 'DELETE',
             });
-            if (res.ok) {
-              await refreshAdminCatalog();
-              pushToast('info', 'Removed homepage offer banner.');
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              pushToast('error', data.error || 'Failed to delete offer');
+              throw new Error(data.error || 'Failed to delete offer');
             }
+            await refreshAdminCatalog();
+            pushToast('info', 'Removed homepage offer banner.');
           }}
         />
       )}

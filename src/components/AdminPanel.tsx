@@ -124,7 +124,7 @@ export function AdminPanel({
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const maxW = 800;
+        const maxW = 640;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const w = Math.max(1, Math.round(img.width * scale));
         const h = Math.max(1, Math.round(img.height * scale));
@@ -134,8 +134,20 @@ export function AdminPanel({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, w, h);
-          setThumbnailUrl(canvas.toDataURL('image/jpeg', 0.84));
+          let dataUrl = canvas.toDataURL('image/jpeg', 0.76);
+          if (dataUrl.length > 450_000) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.56);
+          }
+          if (dataUrl.length > 720_000) {
+            setModelError('Thumbnail is still too large after compression. Please choose a smaller image.');
+            return;
+          }
+          setThumbnailUrl(dataUrl);
         } else if (typeof reader.result === 'string') {
+          if (reader.result.length > 720_000) {
+            setModelError('Image exceeds 720 KB limit. Please use a smaller thumbnail.');
+            return;
+          }
           setThumbnailUrl(reader.result);
         }
       };
