@@ -185,7 +185,7 @@ export function buildBaseOrgAndSiteJsonLd(siteUrl: string): Array<Record<string,
   ];
 }
 
-export function resolveRouteSeo(
+function resolveRouteSeoRaw(
   reqPath: string,
   siteUrl: string,
   extraModel?: {
@@ -550,4 +550,18 @@ export function resolveRouteSeo(
     h1: '404 — Page Not Found',
     jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
   };
+}
+
+/**
+ * GitHub Pages serves directory routes at /path/ and 301s /path to it, so the
+ * canonical URL must carry the trailing slash or every canonical is a redirect.
+ */
+function withTrailingSlash(url: string): string {
+  if (!url || url.endsWith('/')) return url;
+  return `${url}/`;
+}
+
+export function resolveRouteSeo(routePath: string, siteUrl: string): RouteSeoResult {
+  const result = resolveRouteSeoRaw(routePath, siteUrl);
+  return { ...result, canonical: withTrailingSlash(result.canonical) };
 }
