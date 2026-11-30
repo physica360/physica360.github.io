@@ -168,7 +168,7 @@ export function buildBaseOrgAndSiteJsonLd(siteUrl: string): Array<Record<string,
       alternateName: ['Physica 360'],
       url: `${cleanUrl}/`,
       logo: `${cleanUrl}/icon-512.png`,
-      sameAs: [],
+      sameAs: ['https://github.com/physica360/physica360.github.io'],
     },
     {
       '@context': 'https://schema.org',

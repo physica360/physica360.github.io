@@ -55,9 +55,24 @@ function buildRootBody(routePath: string, h1: string, description: string): stri
     <a href="/create" style="color:#E9D5FF;">AI 3D Studio</a>
     <a href="/studio" style="color:#E9D5FF;">3D Sandbox</a>
     <a href="/about" style="color:#E9D5FF;">About</a>
+    <a href="/gallery" style="color:#E9D5FF;">3D Image Gallery</a>
   </nav>`;
 
   let extra = '';
+  let modelFigureHtml = '';
+
+  // Google Images cannot see WebGL canvases, so every model route ships a real
+  // <img> of that model with descriptive alt text and a caption.
+  if (routePath.startsWith('/model/')) {
+    const slug = routePath.slice('/model/'.length);
+    const modelImg = SEO_CATALOG.find((m) => m.slug === slug);
+    if (modelImg) {
+      modelFigureHtml = `<figure style="margin:24px 0;">
+      <img src="${SITE_URL}${escapeHtml(modelImg.ogImagePath)}" alt="${escapeHtml(`${modelImg.title} 3D model — interactive ${modelImg.category} simulation showing ${modelImg.subtitle}`)}" width="1200" height="630" loading="eager" style="width:100%;max-width:820px;border-radius:14px;border:1px solid rgba(255,255,255,.12);" />
+      <figcaption style="margin-top:10px;font-size:13px;color:#A1A1AA;">${escapeHtml(modelImg.title)} — ${escapeHtml(modelImg.subtitle)}</figcaption>
+    </figure>`;
+    }
+  }
 
   if (routePath === '/') {
     const topicLinks = TOPICS.map(
@@ -125,6 +140,8 @@ function buildRootBody(routePath: string, h1: string, description: string): stri
     extra = `<p style="margin-top:16px;line-height:1.65;color:#A1A1AA;">The page you requested could not be found. Browse our <a href="/library" style="color:#C084FC;">3D Model Library</a> or return to the <a href="/" style="color:#C084FC;">Physica360 Home</a>.</p>`;
   }
 
+  if (modelFigureHtml) extra = modelFigureHtml + extra;
+
   return `<div id="root"><main style="min-height:100vh;padding:48px 24px;max-width:920px;margin:0 auto;background:#0A0A0B;color:#F5F5F7;font-family:'Outfit',sans-serif;">
     ${nav}
     <h1 style="font-size:32px;font-weight:700;line-height:1.2;margin-bottom:12px;">${escapeHtml(h1)}</h1>
@@ -183,6 +200,7 @@ function writeDiscoveryFiles() {
   const urls: Array<{ loc: string; lastmod: string; changefreq: string; priority: string; image?: string; imageTitle?: string }> = [
     { loc: `${SITE_URL}/`, lastmod: today, changefreq: 'weekly', priority: '1.0', image: `${SITE_URL}/og-default.jpg`, imageTitle: 'Physica360 3D Model Explainer Studio' },
     { loc: `${SITE_URL}/library/`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${SITE_URL}/gallery/`, lastmod: today, changefreq: 'weekly', priority: '0.8' },
     { loc: `${SITE_URL}/create/`, lastmod: today, changefreq: 'monthly', priority: '0.8' },
     { loc: `${SITE_URL}/studio/`, lastmod: today, changefreq: 'monthly', priority: '0.7' },
     { loc: `${SITE_URL}/about/`, lastmod: today, changefreq: 'monthly', priority: '0.7' },
@@ -242,6 +260,86 @@ function writeDiscoveryFiles() {
   fs.writeFileSync(path.join(DIST_DIR, 'llms-full.txt'), llmsFull, 'utf-8');
 }
 
+function writeGalleryPage() {
+  const figures = SEO_CATALOG.map(
+    (m) => `    <figure>
+      <a href="${SITE_URL}/model/${escapeHtml(m.slug)}/">
+        <img src="${SITE_URL}${escapeHtml(m.ogImagePath)}" alt="${escapeHtml(`${m.title} 3D model — interactive ${m.category} simulation, ${m.subtitle}`)}" width="600" height="315" loading="lazy" />
+      </a>
+      <figcaption>
+        <a href="${SITE_URL}/model/${escapeHtml(m.slug)}/">${escapeHtml(m.title)}</a>
+        <span>${escapeHtml(m.category)} · ${escapeHtml(m.gradeLevel)}</span>
+      </figcaption>
+    </figure>`
+  ).join('\n');
+
+  const imageObjects = SEO_CATALOG.map(
+    (m) => `{"@type":"ImageObject","contentUrl":"${SITE_URL}${m.ogImagePath}","name":"${escapeHtml(m.title)} 3D model","description":"${escapeHtml(m.subtitle)}","caption":"${escapeHtml(m.title)} — interactive ${escapeHtml(m.category)} 3D model on Physica360","creditText":"Physica360"}`
+  ).join(',');
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D Model Image Gallery: ${SEO_CATALOG.length} Physics, Anatomy & Engineering Renders | Physica360</title>
+<meta name="description" content="Browse ${SEO_CATALOG.length} rendered images of Physica360 interactive 3D models: human heart, lungs, brain, DNA, pendulums, rockets, engines and more. Every image links to its live WebGL simulation." />
+<link rel="canonical" href="${SITE_URL}/gallery/" />
+<meta name="robots" content="index,follow,max-image-preview:large" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Physica360" />
+<meta property="og:title" content="Physica360 3D Model Image Gallery" />
+<meta property="og:description" content="${SEO_CATALOG.length} rendered 3D science and engineering model images from Physica360." />
+<meta property="og:url" content="${SITE_URL}/gallery/" />
+<meta property="og:image" content="${SITE_URL}/og-default.jpg" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ImageGallery","name":"Physica360 3D Model Image Gallery","url":"${SITE_URL}/gallery/","numberOfItems":${SEO_CATALOG.length},"image":[${imageObjects}]}</script>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0B0B0D; color:#F4F4F5; font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header, main, footer { max-width:1160px; margin:0 auto; padding:0 20px; }
+  header { padding-top:40px; }
+  h1 { font-size:clamp(26px,4vw,40px); line-height:1.15; margin:0 0 12px; letter-spacing:-.02em; }
+  .lede { color:#A1A1AA; line-height:1.6; max-width:70ch; margin:0 0 8px; }
+  nav { display:flex; gap:16px; flex-wrap:wrap; margin:22px 0 30px; font-size:14px; }
+  nav a { color:#E9D5FF; text-decoration:none; }
+  .grid { display:grid; gap:18px; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); padding-bottom:40px; }
+  figure { margin:0; background:#141417; border:1px solid rgba(255,255,255,.08); border-radius:14px; overflow:hidden; }
+  figure img { display:block; width:100%; height:auto; aspect-ratio:1200/630; object-fit:cover; }
+  figcaption { padding:12px 14px 16px; font-size:14px; line-height:1.45; }
+  figcaption a { color:#93C5FD; text-decoration:none; font-weight:600; }
+  figcaption span { display:block; color:#8A8A92; font-size:12px; margin-top:4px; }
+  footer { padding-bottom:50px; color:#8A8A92; font-size:13px; }
+  footer a { color:#E9D5FF; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Physica360 3D Model Image Gallery</h1>
+  <p class="lede">${SEO_CATALOG.length} rendered views of the interactive 3D models on Physica360 — physics, human anatomy, chemistry, space and engineering. Each image opens the live WebGL simulation you can orbit, slice and control.</p>
+  <nav aria-label="Primary">
+    <a href="/">Home</a>
+    <a href="/library">3D Model Library</a>
+    <a href="/create">AI 3D Studio</a>
+    <a href="/studio">3D Sandbox</a>
+    <a href="/about">About</a>
+    <a href="/gallery">Image Gallery</a>
+  </nav>
+</header>
+<main>
+  <div class="grid">
+${figures}
+  </div>
+</main>
+<footer>
+  <p>Physica360 is an interactive 3D model explainer for physics, anatomy and engineering. <a href="/library">Browse all ${SEO_CATALOG.length} models</a>.</p>
+</footer>
+</body>
+</html>`;
+
+  writeRouteFile('/gallery', html);
+}
+
 function main() {
   const indexPath = path.join(DIST_DIR, 'index.html');
   if (!fs.existsSync(indexPath)) {
@@ -267,6 +365,7 @@ function main() {
     const html = renderHtmlForRoute(template, route === '/404' ? '/non-existent-route-404' : route);
     writeRouteFile(route, html);
   }
+  writeGalleryPage();
   writeDiscoveryFiles();
   console.log(`Prerendered ${routes.length} routes + sitemap.xml, robots.txt, llms.txt, llms-full.txt in dist/.`);
 }
