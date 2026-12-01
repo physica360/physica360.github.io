@@ -539,9 +539,8 @@ Every named part must be a separate mesh with a fitting shape (pulley = cylinder
 
 const DEFAULT_GEMINI_MODELS = [
   'gemini-3.8-flash',
-  'gemini-3.7-flash',
   'gemini-3.6-flash',
-  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
 ];
 
 function getConfiguredModelCascade(): Array<{
@@ -570,7 +569,7 @@ List a precise 12-to-20 part 3D sculptural breakdown so a Three.js artist can bu
 3. Realistic material palette (hex colors, roughness, metalness, translucency; NO giant white glowing spheres!).
 4. Dynamic motion/kinematics (how parts should animate in update(dt, elapsed, params)).`;
 
-  const searchModels = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const searchModels = ['gemini-3.8-flash', 'gemini-3.6-flash'];
   for (const m of searchModels) {
     try {
       const searchCall = ai.models.generateContent({
@@ -890,7 +889,16 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    const key = process.env.GEMINI_API_KEY;
+    res.json({
+      ok: true,
+      version: '2026-12-01-ai-cascade-fix',
+      ai: {
+        geminiKeyConfigured: Boolean(key && key !== 'MY_GEMINI_API_KEY'),
+        models: getConfiguredModelCascade().map((m) => m.model),
+      },
+      firebase: Boolean(firestoreDb),
+    });
   });
 
   const normalizePrompt = (p: string) => p.toLowerCase().trim().replace(/[^a-z0-9]/g, ' ');
@@ -1969,13 +1977,19 @@ function synthesizeProceduralFallback(prompt: string) {
         ? evaluateBuilderQuality(spec.generatedCode)
         : { ok: false, score: 0, reason: 'No generated model' };
 
-    if (!spec || modelUsed === 'gemini-3.5-flash-lite' || !finalQuality.ok) {
+    if (!spec || !finalQuality.ok) {
+      const reason = !spec
+        ? ai
+          ? 'Every Gemini model call failed'
+          : 'GEMINI_API_KEY is missing on the server'
+        : `Generated model failed the quality gate (score ${finalQuality.score})`;
       console.warn(
-        `[Physica360 AI] Rejecting response for "${prompt}" (model=${modelUsed || 'none'}, quality=${finalQuality.score}, ok=${finalQuality.ok})`
+        `[Physica360 AI] Rejecting response for "${prompt}" (model=${modelUsed || 'none'}, quality=${finalQuality.score}, ok=${finalQuality.ok}, reason=${reason})`
       );
       res.status(503).json({
         error: 'quality',
-        message: 'The AI is busy right now. Please try again in a minute.',
+        message: `The 3D builder could not finish that model. ${reason}. Please try again, or rephrase the prompt.`,
+        detail: { reason, model: modelUsed || null, quality: finalQuality.score, aiConfigured: Boolean(ai) },
       });
       return;
     }
