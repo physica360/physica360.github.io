@@ -888,6 +888,30 @@ async function startServer() {
     next();
   });
 
+
+  // TEMPORARY diagnostic probe (removed after verification)
+  app.get('/api/ai-probe', async (req, res) => {
+    if (req.query.k !== 'LWnvqpUDbck0MOKO') { res.status(404).json({ error: 'not found' }); return; }
+    const ai = getGeminiClient();
+    if (!ai) { res.json({ ai: false }); return; }
+    const out: Array<Record<string, unknown>> = [];
+    for (const candidate of getConfiguredModelCascade()) {
+      const started = Date.now();
+      try {
+        const r = await ai.models.generateContent({
+          model: candidate.model,
+          contents: 'Reply with the single word OK.',
+          config: { maxOutputTokens: 2048 },
+        });
+        out.push({ model: candidate.model, ok: true, ms: Date.now() - started, text: (r.text ?? '').slice(0, 40) });
+      } catch (e: unknown) {
+        const d = extractApiErrorDetails(e);
+        out.push({ model: candidate.model, ok: false, ms: Date.now() - started, status: d.httpStatus, error: d.message.slice(0, 220) });
+      }
+    }
+    res.json({ ai: true, results: out });
+  });
+
   app.get('/api/health', (_req, res) => {
     const key = process.env.GEMINI_API_KEY;
     res.json({
