@@ -892,50 +892,6 @@ async function startServer() {
   });
 
 
-  // TEMPORARY diagnostic probe (removed after verification)
-  app.get('/api/ai-probe', async (req, res) => {
-    if (req.query.k !== 'LWnvqpUDbck0MOKO') { res.status(404).json({ error: 'not found' }); return; }
-    const ai = getGeminiClient();
-    if (!ai) { res.json({ ai: false }); return; }
-    if (req.query.full === '1') {
-      const started = Date.now();
-      try {
-        const result = await generateWithRetry(ai, 'working of a pulley');
-        const check = validateGeneratedScenePayload(result.response.text ?? '');
-        res.json({
-          full: true,
-          ms: Date.now() - started,
-          modelUsed: result.modelUsed,
-          valid: check.valid,
-          reason: check.valid ? null : check.reason,
-          quality: check.qualityScore,
-          chars: (result.response.text ?? '').length,
-        });
-      } catch (e: unknown) {
-        const d = extractApiErrorDetails(e);
-        res.json({ full: true, ms: Date.now() - started, error: d.message.slice(0, 300), status: d.httpStatus });
-      }
-      return;
-    }
-
-    const out: Array<Record<string, unknown>> = [];
-    for (const candidate of getConfiguredModelCascade()) {
-      const started = Date.now();
-      try {
-        const r = await ai.models.generateContent({
-          model: candidate.model,
-          contents: 'Reply with the single word OK.',
-          config: { maxOutputTokens: 2048 },
-        });
-        out.push({ model: candidate.model, ok: true, ms: Date.now() - started, text: (r.text ?? '').slice(0, 40) });
-      } catch (e: unknown) {
-        const d = extractApiErrorDetails(e);
-        out.push({ model: candidate.model, ok: false, ms: Date.now() - started, status: d.httpStatus, error: d.message.slice(0, 220) });
-      }
-    }
-    res.json({ ai: true, results: out });
-  });
-
   app.get('/api/health', (_req, res) => {
     const key = process.env.GEMINI_API_KEY;
     res.json({
