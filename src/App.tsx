@@ -61,6 +61,10 @@ type ViewMode =
   | 'terms'
   | 'notfound';
 
+// Pages that need a signed-in Google account. Marketing and study pages stay
+// public so Google can crawl them.
+const AUTH_GATED_VIEWS: ViewMode[] = ['library', 'generator', 'sandbox', 'model'];
+
 function resolveRouteFromLocation(): { mode: ViewMode; slug: string; path: string } {
   if (typeof window === 'undefined') return { mode: 'landing', slug: '', path: '/' };
   const hash = window.location.hash.toLowerCase();
@@ -600,10 +604,35 @@ function AppContent() {
     );
   }
 
+  const requiresAuth = AUTH_GATED_VIEWS.includes(viewMode) && !currentUser;
+
   return (
     <>
       <Toast toast={toast} onDismiss={() => setToast(null)} />
-      {viewMode === 'landing' ? (
+      {requiresAuth ? (
+        <div key="auth-gate" className="min-h-screen flex items-center justify-center px-6 bg-[#0B0B0D] text-white">
+          <div className="max-w-md w-full text-center rounded-3xl border border-white/10 bg-white/[0.04] p-10">
+            <div className="text-[11px] tracking-[0.3em] uppercase text-violet-300 mb-4">Physica360</div>
+            <h1 className="text-2xl font-semibold mb-3">Sign in to open the 3D lab</h1>
+            <p className="text-sm text-white/60 mb-7 leading-relaxed">
+              The 3D library, every model and the AI studio are free. You just need a Google account so your saved
+              simulations and progress follow you across devices.
+            </p>
+            <button
+              onClick={() => setShowAuthModal(true)}
+              className="w-full rounded-full bg-white text-black font-semibold py-3 hover:bg-white/90 transition"
+            >
+              Continue with Google
+            </button>
+            <button
+              onClick={() => navigateTo('landing')}
+              className="mt-5 text-sm text-white/45 hover:text-white/80 transition"
+            >
+              Back to home
+            </button>
+          </div>
+        </div>
+      ) : viewMode === 'landing' ? (
         <div key="landing">
           <LandingView
               activeSpec={activeSpec}

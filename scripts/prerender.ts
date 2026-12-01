@@ -56,6 +56,10 @@ function buildRootBody(routePath: string, h1: string, description: string): stri
     <a href="/studio" style="color:#E9D5FF;">3D Sandbox</a>
     <a href="/about" style="color:#E9D5FF;">About</a>
     <a href="/gallery" style="color:#E9D5FF;">3D Image Gallery</a>
+    <a href="/learn" style="color:#E9D5FF;">Study Guides</a>
+    <a href="/for-institutes" style="color:#E9D5FF;">For Institutes</a>
+    <a href="/docs" style="color:#E9D5FF;">Docs</a>
+    <a href="/pricing" style="color:#E9D5FF;">Pricing</a>
   </nav>`;
 
   let extra = '';
@@ -134,6 +138,50 @@ function buildRootBody(routePath: string, h1: string, description: string): stri
   } else if (routePath.startsWith('/learn/')) {
     const slug = routePath.slice('/learn/'.length);
     extra = `<div style="margin-top:20px;">${readGuideBody(slug)}</div>`;
+  } else if (routePath === '/pricing') {
+    extra = `<table style="width:100%;max-width:760px;border-collapse:collapse;margin-top:20px;font-size:14px;">
+      <thead><tr style="text-align:left;color:#fff;border-bottom:1px solid rgba(255,255,255,.15);">
+        <th style="padding:10px 8px;">Plan</th><th style="padding:10px 8px;">Price</th><th style="padding:10px 8px;">Who it is for</th><th style="padding:10px 8px;">Included</th>
+      </tr></thead>
+      <tbody style="color:#A1A1AA;line-height:1.55;">
+        <tr style="border-bottom:1px solid rgba(255,255,255,.07);">
+          <td style="padding:12px 8px;color:#F4F4F5;">Free</td><td style="padding:12px 8px;">&#8377;0 forever</td>
+          <td style="padding:12px 8px;">Individual exploration</td>
+          <td style="padding:12px 8px;">All 34+ interactive 3D models, live parameter sliders, guided tour pins, quiz mode, 2 AI 3D model builds, no installation</td>
+        </tr>
+        <tr style="border-bottom:1px solid rgba(255,255,255,.07);">
+          <td style="padding:12px 8px;color:#F4F4F5;">Starter</td><td style="padding:12px 8px;">&#8377;239 / month, billed yearly</td>
+          <td style="padding:12px 8px;">JEE, NEET and university students, makers</td>
+          <td style="padding:12px 8px;">Everything in Free plus dissect, exploded view and cross-section cutaways, 30 AI 3D builds per month, GLB export, 50 saved simulations</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 8px;color:#F4F4F5;">Pro (Institutes)</td><td style="padding:12px 8px;">&#8377;1,199 / month, billed yearly</td>
+          <td style="padding:12px 8px;">Coaching classes, schools, STEM faculty</td>
+          <td style="padding:12px 8px;">Everything in Starter plus up to 40 student seats, 150 AI 3D builds per month, classroom presentation and shared simulation links, Three.js code export, institutional invoicing</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="margin-top:18px;color:#A1A1AA;font-size:13px;">Pro works out at roughly &#8377;360 per student per year for a 40-seat batch. Monthly and yearly billing toggle, INR and USD pricing. Questions: <a href="mailto:${escapeHtml(CONTACT_EMAIL)}" style="color:#C084FC;">${escapeHtml(CONTACT_EMAIL)}</a></p>`;
+  } else if (routePath === '/for-institutes') {
+    extra = `<ul style="margin-top:20px;line-height:1.8;padding-left:20px;color:#A1A1AA;">
+      <li><strong style="color:#F4F4F5;">Smartboard and projector ready.</strong> Launch any simulation fullscreen during a live physics, chemistry or biology lecture, orbit it, slow it down and reveal cutaway internals.</li>
+      <li><strong style="color:#F4F4F5;">JEE, NEET and university aligned.</strong> Rotational mechanics, electromagnetism, optics, thermodynamics, orbital mechanics and human anatomy.</li>
+      <li><strong style="color:#F4F4F5;">Multi-student batch access.</strong> Shared simulation links and interactive parameter exploration so students can revise visually after class.</li>
+      <li><strong style="color:#F4F4F5;">Custom 3D models.</strong> Faculty can generate a bespoke model for a topic the syllabus needs.</li>
+    </ul>
+    <p style="margin-top:18px;color:#A1A1AA;">Institutional pricing starts at &#8377;1,199 per month for 40 seats. Request a faculty demo or a quote: <a href="mailto:${escapeHtml(CONTACT_EMAIL)}" style="color:#C084FC;">${escapeHtml(CONTACT_EMAIL)}</a></p>`;
+  } else if (routePath === '/docs') {
+    extra = `<ol style="margin-top:20px;line-height:1.8;padding-left:20px;color:#A1A1AA;">
+      <li><strong style="color:#F4F4F5;">Navigating the 3D viewport.</strong> Left-drag or one-finger drag orbits 360 degrees, scroll or pinch zooms, right-drag or two-finger drag pans.</li>
+      <li><strong style="color:#F4F4F5;">Dissect, exploded view and cross-section.</strong> The Inspector drawer separates nested assemblies and X, Y, Z clipping planes slice a model open.</li>
+      <li><strong style="color:#F4F4F5;">Live physics sliders.</strong> Change voltage, heart rate, gravity, gas pressure or wind speed and watch the geometry respond in real time.</li>
+      <li><strong style="color:#F4F4F5;">AI 3D studio.</strong> Describe a model in plain English and Physica360 builds a WebGL2 scene from it.</li>
+      <li><strong style="color:#F4F4F5;">Exports.</strong> Starter and Pro plans export GLB models; Pro adds Three.js source for teaching material.</li>
+    </ol>`;
+  } else if (routePath === '/learn') {
+    extra = `<ul style="margin-top:20px;line-height:1.8;padding-left:20px;color:#A1A1AA;">${LEARN_GUIDES.map(
+      (g) => `<li><a href="/learn/${escapeHtml(g.slug)}" style="color:#C084FC;">${escapeHtml(g.title)}</a> — ${escapeHtml(g.description)}</li>`
+    ).join('')}</ul>`;
   } else if (routePath === '/about') {
     extra = `<p style="margin-top:16px;line-height:1.65;color:#D4D4D8;">Physica360 builds browser-native WebGL2 3D model explainers for physics, human anatomy, space, and engineering. Contact: <a href="mailto:${escapeHtml(CONTACT_EMAIL)}" style="color:#C084FC;">${escapeHtml(CONTACT_EMAIL)}</a>.</p>`;
   } else if (routePath === '/404') {
