@@ -538,15 +538,16 @@ Every named part must be a separate mesh with a fitting shape (pulley = cylinder
 }
 
 const DEFAULT_GEMINI_MODELS = [
+  'gemini-3.1-flash-lite',
   'gemini-3.8-flash',
   'gemini-3.6-flash',
-  'gemini-3.1-flash-lite',
 ];
 
 function getConfiguredModelCascade(): Array<{
   model: string;
   useThinking: boolean;
   useSchema: boolean;
+  timeoutMs: number;
 }> {
   const raw = (process.env.GEMINI_MODELS || '')
     .split(',')
@@ -557,6 +558,8 @@ function getConfiguredModelCascade(): Array<{
     model,
     useThinking: false,
     useSchema: !model.startsWith('gemma-'),
+    // A full 3D scene is a large JSON payload; 14s was cutting working models off.
+    timeoutMs: model.includes('lite') ? 70000 : 30000,
   }));
 }
 
@@ -771,8 +774,8 @@ async function generateWithRetry(ai: GoogleGenAI, prompt: string) {
 
         const timeoutPromise = new Promise<never>((_, reject) =>
           setTimeout(
-            () => reject(Object.assign(new Error(`${candidate.model} request timed out after 14s`), { status: 503 })),
-            14000
+            () => reject(Object.assign(new Error(`${candidate.model} request timed out after ${Math.round(candidate.timeoutMs / 1000)}s`), { status: 503 })),
+            candidate.timeoutMs
           )
         );
 
