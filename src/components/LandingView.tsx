@@ -36,6 +36,7 @@ import { Logo } from './Logo';
 import type { OfferBanner } from './AdminPanel';
 import { LEARN_GUIDES, SEO_CATALOG, TOPICS } from '../seo/seoConfig';
 import { EDUCATIONAL_DISCLAIMER } from '../config/site';
+import { WORKING_MODELS } from '../data/workingModels';
 import { MagneticButton, PlanetGravityLab, SpotlightTiltCard } from './InteractiveEffects';
 import { ViewportCanvas } from './ViewportCanvas';
 
@@ -254,8 +255,8 @@ export function LandingView({
               activeTextColor="#ffffff"
               items={[
                 { label: 'Home' },
+                { label: 'Build Lab' },
                 { label: `Library (${totalModelCount})` },
-                { label: 'Learn' },
                 { label: 'For Institutes' },
                 { label: 'Docs' },
                 { label: 'Pricing' },
@@ -263,8 +264,8 @@ export function LandingView({
               ]}
               onChange={(idx) => {
                 if (idx === 0) window.scrollTo({ top: 0, behavior: 'smooth' });
-                else if (idx === 1) onOpenLibrary();
-                else if (idx === 2) onNavigate?.('/learn');
+                else if (idx === 1) onNavigate?.('/build-lab');
+                else if (idx === 2) onOpenLibrary();
                 else if (idx === 3) onNavigate?.('/for-institutes');
                 else if (idx === 4) onNavigate?.('/docs');
                 else if (idx === 5) onOpenPricing();
@@ -745,6 +746,59 @@ export function LandingView({
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* STUDENT WORKING MODELS (BUILD LAB) SHOWCASE */}
+      <section className="reveal-band relative z-10 mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-white/10 bg-[#0B0B13]/90 p-6 sm:p-9">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-violet-500/35 bg-violet-500/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-violet-200">
+                STUDENT WORKING MODELS · BUILD LAB (CLASS 8–12)
+              </span>
+              <h2 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                Science Exhibition Projects with Live 3D Blueprints
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-sm text-[#A5A6C2]">
+                Interactive 3D rigs paired with plain physics, Indian ₹ parts lists, assembly steps, and teacher viva Q&amp;A.
+              </p>
+            </div>
+            <a
+              href="/build-lab"
+              onClick={(e) => handleLinkClick(e, '/build-lab')}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-[#0A0A0B] hover:bg-violet-100 transition-colors"
+            >
+              <span>Explore Build Lab ({WORKING_MODELS.length})</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {WORKING_MODELS.map((wm) => (
+              <a
+                key={wm.id}
+                href={`/build-lab/${wm.slug}`}
+                onClick={(e) => handleLinkClick(e, `/build-lab/${wm.slug}`)}
+                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#101018] p-4 hover:border-violet-500/45 transition-all"
+              >
+                <div>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-violet-300">
+                    {wm.topic}
+                  </span>
+                  <h3 className="mt-1.5 text-sm font-semibold text-white group-hover:text-violet-200">
+                    {wm.title}
+                  </h3>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-3 font-mono text-[10px] text-zinc-400">
+                  <span>{wm.classBand}</span>
+                  <span className="text-right text-emerald-300">{wm.costRangeLabel}</span>
+                  <span>{wm.buildTimeLabel}</span>
+                  <span className="text-right">{wm.difficulty}</span>
+                </div>
+              </a>
+            ))}
           </div>
         </div>
       </section>
@@ -1270,6 +1324,9 @@ export function LandingView({
             </span>
           </div>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-5 text-xs text-[#A5A6C2]">
+            <a href="/build-lab" onClick={(e) => handleLinkClick(e, '/build-lab')} className="hover:text-white">
+              Build Lab
+            </a>
             <a href="/library" onClick={(e) => handleLinkClick(e, '/library')} className="hover:text-white">
               3D Library
             </a>

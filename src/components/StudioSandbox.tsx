@@ -172,7 +172,29 @@ export function StudioSandbox({
   }, [spec.id]);
 
   // Student-first dissection & inspection states
+  const [exhibitionMode, setExhibitionMode] = useState(false);
   const [explodeAmount, setExplodeAmount] = useState(0);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        setExhibitionMode((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const [clipping, setClipping] = useState<ClippingPlaneState>({
     enabled: false,
     axis: 'x',
@@ -498,8 +520,24 @@ export function StudioSandbox({
         </div>
       )}
 
+      {/* Minimal Restore Pill when H-key Exhibition Mode is active */}
+      {exhibitionMode && (
+        <button
+          type="button"
+          onClick={() => setExhibitionMode(false)}
+          className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/80 px-4 py-2 text-xs font-medium text-zinc-200 backdrop-blur-md hover:bg-black/95 transition-all cursor-pointer"
+        >
+          <Eye className="h-3.5 w-3.5 text-violet-300" />
+          <span>Show Controls (H)</span>
+        </button>
+      )}
+
       {/* TOP ARCHITECTURAL STUDIO BAR */}
-      <header className="pointer-events-none fixed top-0 inset-x-0 z-30 flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0A0A0B]/95 px-4 py-2.5">
+      <header
+        className={`pointer-events-none fixed top-0 inset-x-0 z-30 flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0A0A0B]/95 px-4 py-2.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          exhibitionMode ? '-translate-y-4 opacity-0' : 'opacity-100'
+        }`}
+      >
         {/* Left: Return + Active Model Title */}
         <div className="pointer-events-auto flex items-center gap-2.5 min-w-0">
           <button
@@ -594,6 +632,16 @@ export function StudioSandbox({
               )}
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setExhibitionMode(true)}
+            className="flex h-8 items-center gap-1.5 border border-violet-500/30 bg-violet-950/40 px-2.5 text-xs text-violet-200 hover:text-white hover:border-violet-400 transition-colors cursor-pointer"
+            title="Hide Showcase Menu (H)"
+          >
+            <EyeOff className="h-3.5 w-3.5 text-violet-300" />
+            <span className="hidden lg:inline">Hide (H)</span>
+          </button>
 
           <button
             type="button"

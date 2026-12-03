@@ -12,6 +12,7 @@ interface SiteNavbarProps {
 }
 
 const NAV_LINKS = [
+  { label: 'Build Lab', href: '/build-lab' },
   { label: 'Library', href: '/library' },
   { label: 'Learn', href: '/learn' },
   { label: 'For Institutes', href: '/for-institutes' },

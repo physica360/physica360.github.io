@@ -1,5 +1,6 @@
 import seoCatalogRaw from '../data/seoCatalog.json';
 import { toSlug } from '../config/site';
+import { WORKING_MODELS, getWorkingModelBySlug } from '../data/workingModels';
 
 export interface SeoCatalogItem {
   id: string;
@@ -382,6 +383,44 @@ function resolveRouteSeoRaw(
       h1: 'Study Guides & Interactive 3D Curriculum Tracks',
       jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
     };
+  }
+
+  if (cleanPath === '/build-lab' || cleanPath === '/working-models') {
+    return {
+      title: 'Student Build Lab: Working 3D Science Models | Physica360',
+      description: fitDescription(
+        `Explore ${WORKING_MODELS.length} interactive Class 8-12 science exhibition working models with Indian INR parts lists, assembly steps, and viva Q&A.`,
+        'Interactive 3D blueprints for school projects.'
+      ),
+      canonical: `${cleanUrl}/build-lab`,
+      robots: robotsIndex,
+      ogType: 'website',
+      ogImage: defaultOg,
+      ogImageAlt: 'Physica360 Student Build Lab working models',
+      h1: 'Student Working Models & Science Exhibition Build Lab',
+      jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
+    };
+  }
+
+  if (cleanPath.startsWith('/build-lab/')) {
+    const slug = decodeURIComponent(cleanPath.slice('/build-lab/'.length));
+    const project = getWorkingModelBySlug(slug);
+    if (project) {
+      return {
+        title: clampTitle(`${project.title} Working Model | Physica360`),
+        description: fitDescription(
+          `${project.summary} (${project.classBand}, ${project.costRangeLabel}, ${project.buildTimeLabel}).`,
+          'Interactive 3D simulation, parts list, build steps & viva Q&A.'
+        ),
+        canonical: `${cleanUrl}/build-lab/${project.slug}`,
+        robots: robotsIndex,
+        ogType: 'article',
+        ogImage: defaultOg,
+        ogImageAlt: `${project.title} 3D working model`,
+        h1: project.title,
+        jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
+      };
+    }
   }
 
   if (cleanPath === '/studio') {

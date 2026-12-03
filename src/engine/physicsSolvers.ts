@@ -53,6 +53,13 @@ import {
   SteamEngineSolver,
   WaterCycleSolver,
 } from './solversMechOpticsBio';
+import {
+  AcidBasePhSolver,
+  Co2HydrogenSolver,
+  FootstepPiezoSolver,
+  MotionSensorRobotSolver,
+  ObstacleAvoidingCarSolver,
+} from './workingModels';
 
 export interface SolverContext {
   scene: THREE.Scene;
@@ -2049,6 +2056,16 @@ export function createSolverForSpec(ctx: SolverContext): PhysicsSolver {
         return new JetEngineSolver(ctx);
       case 'steam_engine':
         return new SteamEngineSolver(ctx);
+      case 'wm_footstep_piezo':
+        return new FootstepPiezoSolver(ctx);
+      case 'wm_co2_hydrogen':
+        return new Co2HydrogenSolver(ctx);
+      case 'wm_acid_base_ph':
+        return new AcidBasePhSolver(ctx);
+      case 'wm_motion_robot':
+        return new MotionSensorRobotSolver(ctx);
+      case 'wm_obstacle_car':
+        return new ObstacleAvoidingCarSolver(ctx);
       default:
         return new CustomProceduralSolver(ctx);
     }

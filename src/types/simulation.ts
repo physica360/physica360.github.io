@@ -43,7 +43,12 @@ export type SolverArchetype =
   | 'quantum_computer'
   | 'coupled_oscillators'
   | 'ballistic_field'
-  | 'custom_procedural';
+  | 'custom_procedural'
+  | 'wm_footstep_piezo'
+  | 'wm_co2_hydrogen'
+  | 'wm_acid_base_ph'
+  | 'wm_motion_robot'
+  | 'wm_obstacle_car';
 
 export type CameraPresetId = 'perspective' | 'top' | 'side' | 'closeup' | 'micro';
 

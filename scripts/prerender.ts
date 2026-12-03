@@ -7,6 +7,7 @@ import {
   resolveRouteSeo,
   getTopicSlugForCategory,
 } from '../src/seo/seoConfig';
+import { WORKING_MODELS } from '../src/data/workingModels';
 import { SITE_URL as DEFAULT_SITE_URL, CONTACT_EMAIL } from '../src/config/site';
 
 const SITE_URL = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
@@ -248,6 +249,7 @@ function writeDiscoveryFiles() {
   const urls: Array<{ loc: string; lastmod: string; changefreq: string; priority: string; image?: string; imageTitle?: string }> = [
     { loc: `${SITE_URL}/`, lastmod: today, changefreq: 'weekly', priority: '1.0', image: `${SITE_URL}/og-default.jpg`, imageTitle: 'Physica360 3D Model Explainer Studio' },
     { loc: `${SITE_URL}/library/`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${SITE_URL}/build-lab/`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
     { loc: `${SITE_URL}/pricing/`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
     { loc: `${SITE_URL}/for-institutes/`, lastmod: today, changefreq: 'weekly', priority: '0.85' },
     { loc: `${SITE_URL}/learn/`, lastmod: today, changefreq: 'weekly', priority: '0.85' },
@@ -278,6 +280,12 @@ function writeDiscoveryFiles() {
       priority: '0.85',
       image: `${SITE_URL}${m.ogImagePath}`,
       imageTitle: m.title,
+    })),
+    ...WORKING_MODELS.map((w) => ({
+      loc: `${SITE_URL}/build-lab/${w.slug}/`,
+      lastmod: today,
+      changefreq: 'monthly',
+      priority: '0.85',
     })),
   ];
 
@@ -416,6 +424,8 @@ function main() {
     ...TOPICS.map((t) => `/topics/${t.slug}`),
     ...LEARN_GUIDES.map((g) => `/learn/${g.slug}`),
     ...SEO_CATALOG.map((m) => `/model/${m.slug}`),
+    '/build-lab',
+    ...WORKING_MODELS.map((w) => `/build-lab/${w.slug}`),
     '/404',
   ];
 

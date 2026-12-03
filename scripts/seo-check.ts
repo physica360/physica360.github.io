@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { SEO_CATALOG, TOPICS, LEARN_GUIDES, resolveRouteSeo } from '../src/seo/seoConfig';
+import { WORKING_MODELS } from '../src/data/workingModels';
 import { SITE_URL as DEFAULT_SITE_URL } from '../src/config/site';
 
 const SITE_URL = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
@@ -29,6 +30,8 @@ function main() {
     ...TOPICS.map((t) => `/topics/${t.slug}`),
     ...LEARN_GUIDES.map((g) => `/learn/${g.slug}`),
     ...SEO_CATALOG.map((m) => `/model/${m.slug}`),
+    '/build-lab',
+    ...WORKING_MODELS.map((w) => `/build-lab/${w.slug}`),
   ];
 
   const seenTitles = new Set<string>();

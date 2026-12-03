@@ -11,6 +11,9 @@ import { PricingPage } from './components/PricingPage';
 import { ForInstitutesPage } from './components/ForInstitutesPage';
 import { DocsPage } from './components/DocsPage';
 import { LearnIndexPage } from './components/LearnIndexPage';
+import { BuildLabPage } from './components/BuildLabPage';
+import { WorkingModelDetailPage } from './components/WorkingModelDetailPage';
+import { getWorkingModelBySlug } from './data/workingModels';
 import { AuthModal } from './components/AuthModal';
 import { AuthProvider, useAuth, MAX_FREE_BUILDS } from './contexts/AuthContext';
 import { authFetch } from './services/authService';
@@ -53,6 +56,8 @@ type ViewMode =
   | 'topic'
   | 'learn'
   | 'learn-index'
+  | 'build-lab'
+  | 'working-model'
   | 'pricing'
   | 'for-institutes'
   | 'docs'
@@ -95,6 +100,11 @@ function resolveRouteFromLocation(): { mode: ViewMode; slug: string; path: strin
   if (pathname === '/for-institutes' || pathname === '/education') return { mode: 'for-institutes', slug: '', path: '/for-institutes' };
   if (pathname === '/docs' || pathname === '/guides') return { mode: 'docs', slug: '', path: '/docs' };
   if (pathname === '/learn') return { mode: 'learn-index', slug: '', path: '/learn' };
+  if (pathname === '/build-lab' || pathname === '/working-models') return { mode: 'build-lab', slug: '', path: '/build-lab' };
+  if (pathname.startsWith('/build-lab/')) {
+    const slug = decodeURIComponent(pathname.slice('/build-lab/'.length));
+    return { mode: 'working-model', slug, path: pathname };
+  }
   if (pathname === '/about' || pathname === '/vision') return { mode: 'about', slug: '', path: '/about' };
   if (pathname === '/support') return { mode: 'support', slug: '', path: '/support' };
   if (pathname === '/privacy') return { mode: 'privacy', slug: '', path: '/privacy' };
@@ -157,6 +167,8 @@ function AppContent() {
       else if (mode === 'for-institutes') navigateToPath('/for-institutes');
       else if (mode === 'docs') navigateToPath('/docs');
       else if (mode === 'learn-index') navigateToPath('/learn');
+      else if (mode === 'build-lab') navigateToPath('/build-lab');
+      else if (mode === 'working-model' && slug) navigateToPath(`/build-lab/${encodeURIComponent(slug)}`);
       else if (mode === 'model' && slug) navigateToPath(`/model/${encodeURIComponent(slug)}`);
       else if (mode === 'topic' && slug) navigateToPath(`/topics/${encodeURIComponent(slug)}`);
       else if (mode === 'learn' && slug) navigateToPath(`/learn/${encodeURIComponent(slug)}`);
@@ -718,6 +730,28 @@ function AppContent() {
           onOpenAuth={() => setShowAuthModal(true)}
           onOpenProfile={() => setShowProfileSidebar(true)}
         />
+      ) : viewMode === 'build-lab' ? (
+        <BuildLabPage
+          onNavigate={navigateToPath}
+          currentUser={currentUser}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenProfile={() => setShowProfileSidebar(true)}
+        />
+      ) : viewMode === 'working-model' ? (
+        (() => {
+          const project = getWorkingModelBySlug(activeModelSlug);
+          return project ? (
+            <WorkingModelDetailPage
+              project={project}
+              onNavigate={navigateToPath}
+              currentUser={currentUser}
+              onOpenAuth={() => setShowAuthModal(true)}
+              onOpenProfile={() => setShowProfileSidebar(true)}
+            />
+          ) : (
+            <NotFoundPage onNavigate={navigateToPath} />
+          );
+        })()
       ) : viewMode === 'topic' ? (
         (() => {
           const topic = getTopicBySlug(activeModelSlug);
