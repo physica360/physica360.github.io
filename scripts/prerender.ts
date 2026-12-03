@@ -56,6 +56,7 @@ function buildRootBody(routePath: string, h1: string, description: string): stri
     <a href="/create" style="color:#E9D5FF;">AI 3D Studio</a>
     <a href="/studio" style="color:#E9D5FF;">3D Sandbox</a>
     <a href="/about" style="color:#E9D5FF;">About</a>
+    <a href="/build-lab" style="color:#E9D5FF;">Science Exhibition Models</a>
     <a href="/gallery" style="color:#E9D5FF;">3D Image Gallery</a>
     <a href="/learn" style="color:#E9D5FF;">Study Guides</a>
     <a href="/for-institutes" style="color:#E9D5FF;">For Institutes</a>
@@ -183,6 +184,26 @@ function buildRootBody(routePath: string, h1: string, description: string): stri
     extra = `<ul style="margin-top:20px;line-height:1.8;padding-left:20px;color:#A1A1AA;">${LEARN_GUIDES.map(
       (g) => `<li><a href="/learn/${escapeHtml(g.slug)}" style="color:#C084FC;">${escapeHtml(g.title)}</a> — ${escapeHtml(g.description)}</li>`
     ).join('')}</ul>`;
+  } else if (routePath === '/build-lab') {
+    const cards = WORKING_MODELS.map(
+      (w) => `<li style="margin-bottom:26px;">
+        <a href="/build-lab/${escapeHtml(w.slug)}"><img src="${SITE_URL}${escapeHtml(w.thumbnail ?? "")}" alt="${escapeHtml(`${w.title} science exhibition working model — ${w.subtitle}`)}" width="600" height="315" loading="lazy" style="width:100%;max-width:420px;border-radius:12px;border:1px solid rgba(255,255,255,.12);display:block;margin-bottom:10px;" /></a>
+        <a href="/build-lab/${escapeHtml(w.slug)}" style="color:#93C5FD;font-weight:600;">${escapeHtml(w.title)}</a>
+        <div style="color:#A1A1AA;line-height:1.6;">${escapeHtml(w.subtitle)}</div>
+        <div style="color:#8A8A92;font-size:13px;margin-top:4px;">${escapeHtml(w.classLevel)} · ${escapeHtml(w.costRangeLabel)} · ${escapeHtml(w.buildTimeLabel)} · ${escapeHtml(w.difficulty)} · ${escapeHtml(w.topic)}</div>
+      </li>`
+    ).join('\n');
+    extra = `<ul style="margin-top:22px;padding-left:18px;list-style:none;">${cards}</ul>`;
+  } else if (routePath.startsWith('/build-lab/')) {
+    const slug = routePath.slice('/build-lab/'.length);
+    const wm = WORKING_MODELS.find((w) => w.slug === slug);
+    if (wm) {
+      extra = `<figure style="margin:22px 0;">
+        <img src="${SITE_URL}${escapeHtml(wm.thumbnail ?? "")}" alt="${escapeHtml(`${wm.title} 3D working model for science exhibition — ${wm.subtitle}`)}" width="1200" height="630" loading="eager" style="width:100%;max-width:820px;border-radius:14px;border:1px solid rgba(255,255,255,.12);" />
+        <figcaption style="margin-top:10px;font-size:13px;color:#A1A1AA;">${escapeHtml(wm.title)} — ${escapeHtml(wm.classLevel)}, ${escapeHtml(wm.costRangeLabel)}, ${escapeHtml(wm.buildTimeLabel)}</figcaption>
+      </figure>
+      <p style="margin-top:14px;color:#A1A1AA;line-height:1.65;">${escapeHtml(wm.subtitle)}. Interactive 3D rig with adjustable parameters, an Indian-rupee parts list and build steps for a Class 8-12 science exhibition.</p>`;
+    }
   } else if (routePath === '/about') {
     extra = `<p style="margin-top:16px;line-height:1.65;color:#D4D4D8;">Physica360 builds browser-native WebGL2 3D model explainers for physics, human anatomy, space, and engineering. Contact: <a href="mailto:${escapeHtml(CONTACT_EMAIL)}" style="color:#C084FC;">${escapeHtml(CONTACT_EMAIL)}</a>.</p>`;
   } else if (routePath === '/404') {
