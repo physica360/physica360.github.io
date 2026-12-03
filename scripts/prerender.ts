@@ -286,6 +286,8 @@ function writeDiscoveryFiles() {
       lastmod: today,
       changefreq: 'monthly',
       priority: '0.85',
+      image: w.thumbnail ? `${SITE_URL}${w.thumbnail}` : undefined,
+      imageTitle: `${w.title} — Science Exhibition Working Model`,
     })),
   ];
 

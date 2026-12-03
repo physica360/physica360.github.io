@@ -486,35 +486,62 @@ export function StudioSandbox({
         </div>
       )}
 
-      {/* PROJECTED 3D HOTSPOT PINS OVERLAY */}
+      {/* PROJECTED 3D HOTSPOT CALLOUTS WITH LEADER ARROWS */}
       {layers.labels && projectedHotspots.length > 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-          {projectedHotspots.map((pin) => {
+          {projectedHotspots.map((pin, pIdx) => {
             if (!pin.visible) return null;
             const hsIndex = hotspots.findIndex((h) => h.id === pin.id);
             const isSelected = activeHotspotIdx === hsIndex;
             const isQuizPin = quizActive && quizTarget?.id === pin.id;
             if (quizActive && !isQuizPin) return null;
+            const isLeft = pin.x < (typeof window !== 'undefined' ? window.innerWidth * 0.5 : 640);
+            const dx = isLeft ? -68 : 68;
+            const dy = pIdx % 2 === 0 ? -38 : 38;
 
             return (
-              <button
+              <div
                 key={pin.id}
-                type="button"
-                onClick={() => !quizActive && handleSelectHotspot(isSelected ? null : hsIndex)}
                 style={{
-                  transform: `translate(${pin.x}px, ${pin.y}px) translate(-50%, -50%)`,
+                  transform: `translate(${pin.x}px, ${pin.y}px)`,
                 }}
-                className={`pointer-events-auto absolute left-0 top-0 flex items-center gap-1.5 border px-2 py-1 font-mono text-[10px] tracking-wider transition-colors cursor-pointer ${
-                  isSelected || isQuizPin
-                    ? 'border-white bg-[#F5F5F7] text-[#0A0A0B] font-semibold'
-                    : 'border-white/25 bg-[#111113]/95 text-[#F5F5F7] hover:border-white'
-                }`}
+                className="absolute left-0 top-0"
               >
-                <span className="tabular-nums">
-                  {isQuizPin ? '?' : String(pin.number).padStart(2, '0')}
-                </span>
-                {!quizActive && <span className="hidden sm:inline">{pin.label}</span>}
-              </button>
+                <span
+                  className={`absolute -left-1 -top-1 h-2 w-2 rounded-full ring-2 ${
+                    isSelected || isQuizPin
+                      ? 'bg-white ring-violet-400/70'
+                      : 'bg-cyan-300 ring-cyan-400/40'
+                  }`}
+                />
+                <svg className="pointer-events-none absolute overflow-visible" width="2" height="2">
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2={dx}
+                    y2={dy}
+                    stroke={isSelected || isQuizPin ? '#FFFFFF' : 'rgba(148, 163, 184, 0.7)'}
+                    strokeWidth={isSelected || isQuizPin ? 1.6 : 1.1}
+                  />
+                </svg>
+                <button
+                  type="button"
+                  onClick={() => !quizActive && handleSelectHotspot(isSelected ? null : hsIndex)}
+                  style={{
+                    transform: `translate(${dx}px, ${dy}px) translate(${isLeft ? '-100%' : '0%'}, -50%)`,
+                  }}
+                  className={`pointer-events-auto absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap border px-2 py-1 font-mono text-[10px] tracking-wider transition-colors cursor-pointer ${
+                    isSelected || isQuizPin
+                      ? 'border-white bg-[#F5F5F7] text-[#0A0A0B] font-semibold'
+                      : 'border-white/25 bg-[#111113]/90 text-[#F5F5F7] hover:border-white'
+                  }`}
+                >
+                  <span className="tabular-nums">
+                    {isQuizPin ? '?' : String(pin.number).padStart(2, '0')}
+                  </span>
+                  {!quizActive && <span className="hidden sm:inline">{pin.label}</span>}
+                </button>
+              </div>
             );
           })}
         </div>

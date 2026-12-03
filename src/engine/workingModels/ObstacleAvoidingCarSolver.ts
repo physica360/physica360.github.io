@@ -49,15 +49,24 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
       roughness: 0.42,
       metalness: 0.08,
     });
+    const coneCollarMat = utils.createMaterial({ color: '#F8FAFC', roughness: 0.35, metalness: 0.05 });
     this.coneA = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.68, 20), coneMat);
     this.coneA.position.set(1.6, 0.5, -0.52);
     this.coneA.castShadow = true;
+    const coneABase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.62), coneMat);
+    coneABase.position.set(1.6, 0.19, -0.52);
+    const coneACollar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.14, 20), coneCollarMat);
+    coneACollar.position.set(1.6, 0.52, -0.52);
 
     this.coneB = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.68, 20), coneMat);
     this.coneB.position.set(3.2, 0.5, 0.65);
     this.coneB.castShadow = true;
+    const coneBBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.62), coneMat);
+    coneBBase.position.set(3.2, 0.19, 0.65);
+    const coneBCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.14, 20), coneCollarMat);
+    coneBCollar.position.set(3.2, 0.52, 0.65);
 
-    testTrackGroup.add(trackPad, laneLeft, laneRight, this.coneA, this.coneB);
+    testTrackGroup.add(trackPad, laneLeft, laneRight, this.coneA, coneABase, coneACollar, this.coneB, coneBBase, coneBCollar);
     utils.tagLayer(testTrackGroup, 'outer');
     wrapper.add(testTrackGroup);
 
@@ -97,6 +106,13 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
     );
     frontBumper.position.set(0.28, 0.56, 0);
 
+    const standoffMat = utils.createMaterial({ color: '#D97706', roughness: 0.25, metalness: 0.88 });
+    for (const [sx, sz] of [[-1.7, -0.48], [-1.7, 0.48], [-0.02, -0.48], [-0.02, 0.48]]) {
+      const standoff = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 6), standoffMat);
+      standoff.position.set(sx, 0.75, sz);
+      this.carChassisRig.add(standoff);
+    }
+
     this.carChassisRig.add(lowerDeck, upperCanopy, frontBumper);
     carChassisGroup.add(this.carChassisRig);
     utils.tagLayer(carChassisGroup, 'outer');
@@ -108,34 +124,57 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
     this.electronicsRig = new THREE.Group();
 
     const arduinoBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(0.75, 0.1, 0.55),
-      utils.createMaterial({ color: '#0284C7', roughness: 0.4, metalness: 0.22 })
+      new THREE.BoxGeometry(0.75, 0.08, 0.55),
+      utils.createMaterial({ color: '#0284C7', roughness: 0.35, metalness: 0.28 })
     );
-    arduinoBoard.position.set(-0.55, 0.62, 0);
+    arduinoBoard.position.set(-0.55, 1.04, 0);
+
+    const usbPort = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.1, 0.14),
+      utils.createMaterial({ color: '#CBD5E1', roughness: 0.22, metalness: 0.92 })
+    );
+    usbPort.position.set(-0.88, 1.1, -0.14);
 
     const l298nDriver = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.24, 0.46),
-      utils.createMaterial({ color: '#DC2626', roughness: 0.38, metalness: 0.45 })
+      new THREE.BoxGeometry(0.46, 0.1, 0.46),
+      utils.createMaterial({ color: '#DC2626', roughness: 0.36, metalness: 0.35 })
     );
-    l298nDriver.position.set(-1.25, 0.68, 0);
+    l298nDriver.position.set(-1.35, 1.04, 0);
+
+    const heatsink = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.24, 0.26),
+      utils.createMaterial({ color: '#0F172A', roughness: 0.3, metalness: 0.85 })
+    );
+    heatsink.position.set(-1.42, 1.18, 0);
+
+    const terminalBlock = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.12, 0.32),
+      utils.createMaterial({ color: '#2563EB', roughness: 0.42, metalness: 0.1 })
+    );
+    terminalBlock.position.set(-1.18, 1.12, 0);
 
     const batteryPack = new THREE.Mesh(
-      new THREE.BoxGeometry(0.68, 0.22, 0.48),
-      utils.createMaterial({ color: '#111827', roughness: 0.62, metalness: 0.1 })
+      new THREE.BoxGeometry(0.72, 0.2, 0.5),
+      utils.createMaterial({ color: '#111827', roughness: 0.6, metalness: 0.15 })
     );
-    batteryPack.position.set(-0.95, 1.12, 0);
+    batteryPack.position.set(-0.95, 0.68, 0);
 
-    const harness = utils.createTube(
-      [
-        [-0.55, 0.66, 0.15],
-        [-0.9, 0.84, 0.26],
-        [-1.25, 0.76, 0.12],
-      ],
-      0.03,
-      utils.createMaterial({ texture: 'copper_coil', roughness: 0.26, metalness: 0.88 })
-    );
+    const wireColors = ['#EF4444', '#FACC15', '#22C55E', '#38BDF8'];
+    wireColors.forEach((wc, idx) => {
+      const zOff = -0.15 + idx * 0.1;
+      const arch = utils.createTube(
+        [
+          [-0.55, 1.08, zOff],
+          [-0.9, 1.38 + (idx % 2) * 0.08, zOff * 1.1],
+          [-1.22, 1.12, zOff * 0.8],
+        ],
+        0.016,
+        utils.createMaterial({ color: wc, roughness: 0.32, metalness: 0.12 })
+      );
+      this.electronicsRig.add(arch);
+    });
 
-    this.electronicsRig.add(arduinoBoard, l298nDriver, batteryPack, harness);
+    this.electronicsRig.add(arduinoBoard, usbPort, l298nDriver, heatsink, terminalBlock, batteryPack);
     electronicsGroup.add(this.electronicsRig);
     utils.tagLayer(electronicsGroup, 'internal');
     wrapper.add(electronicsGroup);
@@ -146,6 +185,7 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
     this.wheelsRig = new THREE.Group();
 
     const tireMat = utils.createMaterial({ color: '#0F172A', roughness: 0.78, metalness: 0.08 });
+    const hubMat = utils.createMaterial({ color: '#475569', roughness: 0.28, metalness: 0.82 });
     const wheelPositions: Array<[number, number]> = [
       [-0.15, -0.76],
       [-0.15, 0.76],
@@ -160,6 +200,10 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
       wheel.rotation.x = Math.PI / 2;
       wheel.position.set(wx, 0.48, wz);
       wheel.castShadow = true;
+
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.22, 16), hubMat);
+      wheel.add(hub);
+
       this.wheelsRig.add(wheel);
       this.wheels.push(wheel);
     }

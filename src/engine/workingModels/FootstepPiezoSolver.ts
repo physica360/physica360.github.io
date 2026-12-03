@@ -30,9 +30,9 @@ export class FootstepPiezoSolver implements PhysicsSolver {
     const baseBoard = new THREE.Mesh(
       new THREE.BoxGeometry(4.8, 0.24, 3.2),
       utils.createMaterial({
-        texture: 'wood_grain',
-        roughness: 0.52,
-        metalness: 0.06,
+        color: '#131722',
+        roughness: 0.38,
+        metalness: 0.42,
       })
     );
     baseBoard.position.set(0, 0.12, 0);
@@ -43,8 +43,8 @@ export class FootstepPiezoSolver implements PhysicsSolver {
       new THREE.BoxGeometry(2.5, 0.16, 2.2),
       utils.createMaterial({
         texture: 'brushed_metal',
-        roughness: 0.34,
-        metalness: 0.85,
+        roughness: 0.28,
+        metalness: 0.88,
       })
     );
     tileFrame.position.set(-0.65, 0.32, 0);
@@ -54,7 +54,7 @@ export class FootstepPiezoSolver implements PhysicsSolver {
     utils.tagLayer(plinthGroup, 'outer');
     wrapper.add(plinthGroup);
 
-    // 2. Top pedal & corner springs (outer) — animate grandchildren only
+    // 2. Top clear acrylic pedal & corner springs + hex bolts (outer) — animate grandchildren only
     const pedalPlatformGroup = new THREE.Group();
     pedalPlatformGroup.name = 'pedalPlatformGroup';
     this.pedalRig = new THREE.Group();
@@ -62,9 +62,12 @@ export class FootstepPiezoSolver implements PhysicsSolver {
     const topTile = new THREE.Mesh(
       new THREE.BoxGeometry(2.35, 0.14, 2.05),
       utils.createMaterial({
-        color: '#1E293B',
-        roughness: 0.62,
+        color: '#E2E8F0',
+        roughness: 0.08,
         metalness: 0.12,
+        clearcoat: 1.0,
+        opacity: 0.34,
+        doubleSided: true,
       })
     );
     topTile.position.set(-0.65, 1.48, 0);
@@ -72,25 +75,38 @@ export class FootstepPiezoSolver implements PhysicsSolver {
     topTile.receiveShadow = true;
 
     const accentPlate = new THREE.Mesh(
-      new THREE.BoxGeometry(1.8, 0.04, 1.5),
+      new THREE.BoxGeometry(2.38, 0.03, 2.08),
       utils.createMaterial({
-        color: '#F59E0B',
-        emissive: '#D97706',
-        emissiveIntensity: 0.18,
-        roughness: 0.16,
-        metalness: 0.1,
-        opacity: 0.84,
+        color: '#93C5FD',
+        emissive: '#38BDF8',
+        emissiveIntensity: 0.12,
+        roughness: 0.1,
+        metalness: 0.2,
+        opacity: 0.24,
         doubleSided: true,
       })
     );
-    accentPlate.position.set(-0.65, 1.56, 0);
+    accentPlate.position.set(-0.65, 1.48, 0);
+
+    const boltMat = utils.createMaterial({ color: '#E2E8F0', roughness: 0.22, metalness: 0.92 });
+    const boltOffsets: Array<[number, number]> = [
+      [-1.6, -0.82],
+      [0.3, -0.82],
+      [-1.6, 0.82],
+      [0.3, 0.82],
+    ];
+    for (const [bx, bz] of boltOffsets) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 6), boltMat);
+      bolt.position.set(bx, 1.58, bz);
+      this.pedalRig.add(bolt);
+    }
 
     const strikerPad = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.48, 0.18, 24),
       utils.createMaterial({
         color: '#94A3B8',
-        roughness: 0.28,
-        metalness: 0.84,
+        roughness: 0.24,
+        metalness: 0.88,
       })
     );
     strikerPad.position.set(-0.65, 1.32, 0);

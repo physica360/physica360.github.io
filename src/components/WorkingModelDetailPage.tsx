@@ -63,6 +63,7 @@ export function WorkingModelDetailPage({
   const [activeHotspotIdx, setActiveHotspotIdx] = useState<number | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null);
   const [exhibitionMode, setExhibitionMode] = useState(false);
+  const [showHotspots, setShowHotspots] = useState(true);
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
   const [openVivaIdx, setOpenVivaIdx] = useState<number | null>(0);
 
@@ -160,31 +161,63 @@ export function WorkingModelDetailPage({
           className="h-full w-full"
         />
 
-        {/* Projected Hotspot Pins (stay active even in Exhibition Mode) */}
-        {projectedHotspots.length > 0 && (
+        {/* Projected Hotspot Callouts with Leader Arrows (placed outside model silhouette) */}
+        {showHotspots && projectedHotspots.length > 0 && (
           <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-            {projectedHotspots.map((pin) => {
+            {projectedHotspots.map((pin, pIdx) => {
               const idx = hotspots.findIndex((h) => h.id === pin.id);
               const isSelected = activeHotspotIdx === idx;
+              const isLeft = pin.x < (typeof window !== 'undefined' ? window.innerWidth * 0.45 : 520);
+              const dx = isLeft ? -74 : 74;
+              const dy = pIdx % 2 === 0 ? -42 : 42;
               return (
-                <button
+                <div
                   key={pin.id}
-                  type="button"
-                  onClick={() => focusHotspot(isSelected ? null : idx)}
                   style={{
-                    transform: `translate(${pin.x}px, ${pin.y}px) translate(-50%, -50%)`,
+                    transform: `translate(${pin.x}px, ${pin.y}px)`,
                   }}
-                  className={`pointer-events-auto absolute left-0 top-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium backdrop-blur-md transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'border-violet-400 bg-violet-600/90 text-white'
-                      : 'border-white/20 bg-black/70 text-zinc-200 hover:border-violet-400'
-                  }`}
+                  className="absolute left-0 top-0"
                 >
-                  <span className="font-mono text-[10px] text-violet-200">
-                    {String(pin.number).padStart(2, '0')}
-                  </span>
-                  <span>{pin.label}</span>
-                </button>
+                  {/* Tiny anchor dot on the 3D part */}
+                  <span
+                    className={`absolute -left-1 -top-1 h-2 w-2 rounded-full ring-2 ${
+                      isSelected ? 'bg-violet-300 ring-violet-400/60' : 'bg-cyan-300 ring-cyan-400/40'
+                    }`}
+                  />
+                  {/* Diagonal SVG leader line + arrowhead */}
+                  <svg
+                    className="pointer-events-none absolute overflow-visible"
+                    width="2"
+                    height="2"
+                    style={{ left: 0, top: 0 }}
+                  >
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2={dx}
+                      y2={dy}
+                      stroke={isSelected ? '#C4B5FD' : 'rgba(148, 163, 184, 0.7)'}
+                      strokeWidth={isSelected ? 1.6 : 1.1}
+                    />
+                  </svg>
+                  <button
+                    type="button"
+                    onClick={() => focusHotspot(isSelected ? null : idx)}
+                    style={{
+                      transform: `translate(${dx}px, ${dy}px) translate(${isLeft ? '-100%' : '0%'}, -50%)`,
+                    }}
+                    className={`pointer-events-auto absolute left-0 top-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium backdrop-blur-md transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'border-violet-400 bg-violet-600/90 text-white shadow-lg shadow-violet-600/30'
+                        : 'border-white/20 bg-black/75 text-zinc-200 hover:border-violet-400'
+                    }`}
+                  >
+                    <span className="font-mono text-[10px] text-violet-200">
+                      {String(pin.number).padStart(2, '0')}
+                    </span>
+                    <span>{pin.label}</span>
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -204,6 +237,19 @@ export function WorkingModelDetailPage({
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Build Lab</span>
           </a>
+          <button
+            type="button"
+            onClick={() => setShowHotspots((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur-md transition-colors cursor-pointer ${
+              showHotspots
+                ? 'border-white/15 bg-black/70 text-zinc-200 hover:bg-white/10'
+                : 'border-white/10 bg-black/50 text-zinc-400 hover:text-white'
+            }`}
+            title="Toggle Callout Labels"
+          >
+            {showHotspots ? <Eye className="h-3.5 w-3.5 text-cyan-300" /> : <EyeOff className="h-3.5 w-3.5" />}
+            <span>Labels</span>
+          </button>
           <button
             type="button"
             onClick={() => setExhibitionMode(true)}

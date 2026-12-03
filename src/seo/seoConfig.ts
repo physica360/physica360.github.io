@@ -387,16 +387,16 @@ function resolveRouteSeoRaw(
 
   if (cleanPath === '/build-lab' || cleanPath === '/working-models') {
     return {
-      title: 'Student Build Lab: Working 3D Science Models | Physica360',
+      title: 'Science Exhibition Ideas & 3D Working Models | Physica360',
       description: fitDescription(
-        `Explore ${WORKING_MODELS.length} interactive Class 8-12 science exhibition working models with Indian INR parts lists, assembly steps, and viva Q&A.`,
-        'Interactive 3D blueprints for school projects.'
+        `Explore ${WORKING_MODELS.length} Class 8-12 science exhibition ideas & working models with interactive 3D rigs, Indian INR parts lists, build steps, and viva Q&A.`,
+        'Interactive 3D school science project blueprints.'
       ),
       canonical: `${cleanUrl}/build-lab`,
       robots: robotsIndex,
       ogType: 'website',
-      ogImage: defaultOg,
-      ogImageAlt: 'Physica360 Student Build Lab working models',
+      ogImage: `${cleanUrl}/thumbs/working/obstacle-avoiding-car.jpg`,
+      ogImageAlt: 'Physica360 Science Exhibition Ideas and Student 3D Working Models',
       h1: 'Student Working Models & Science Exhibition Build Lab',
       jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
     };
@@ -406,19 +406,34 @@ function resolveRouteSeoRaw(
     const slug = decodeURIComponent(cleanPath.slice('/build-lab/'.length));
     const project = getWorkingModelBySlug(slug);
     if (project) {
+      const thumbAbs = project.thumbnail
+        ? `${cleanUrl}${project.thumbnail.startsWith('/') ? project.thumbnail : `/${project.thumbnail}`}`
+        : defaultOg;
       return {
-        title: clampTitle(`${project.title} Working Model | Physica360`),
+        title: clampTitle(`${project.title} Science Project | Physica360`),
         description: fitDescription(
           `${project.summary} (${project.classBand}, ${project.costRangeLabel}, ${project.buildTimeLabel}).`,
-          'Interactive 3D simulation, parts list, build steps & viva Q&A.'
+          'Science exhibition working model with 3D view, INR parts list & viva Q&A.'
         ),
         canonical: `${cleanUrl}/build-lab/${project.slug}`,
         robots: robotsIndex,
         ogType: 'article',
-        ogImage: defaultOg,
-        ogImageAlt: `${project.title} 3D working model`,
+        ogImage: thumbAbs,
+        ogImageAlt: `${project.title} — ${project.classBand} science exhibition working model`,
         h1: project.title,
-        jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
+        jsonLd: [
+          ...buildBaseOrgAndSiteJsonLd(cleanUrl),
+          {
+            '@context': 'https://schema.org',
+            '@type': 'LearningResource',
+            name: `${project.title} Science Exhibition Working Model`,
+            description: project.summary,
+            educationalLevel: project.classBand,
+            learningResourceType: 'Interactive 3D Working Model & Build Guide',
+            image: thumbAbs,
+            url: `${cleanUrl}/build-lab/${project.slug}/`,
+          },
+        ],
       };
     }
   }
