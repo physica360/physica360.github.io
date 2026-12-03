@@ -5,24 +5,25 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "physica-interactive physica-border-sweep relative inline-flex items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-xl text-sm font-medium transition-[transform,box-shadow,background-color,border-color,color] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-[1.5px] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/75 focus-visible:ring-offset-2 focus-visible:ring-offset-[#06060C] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[1.75] cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default:
+          "bg-violet-600 text-white border border-violet-400/30 shadow-[0_10px_28px_-12px_rgba(139,92,246,0.6)] hover:bg-violet-500 hover:border-violet-300/50 hover:shadow-[0_16px_34px_-12px_rgba(139,92,246,0.75)]",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+          "bg-rose-600 text-white border border-rose-400/30 hover:bg-rose-500 hover:shadow-[0_12px_28px_-12px_rgba(244,63,94,0.55)]",
         outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+          "border border-white/15 bg-white/[0.04] text-[#F5F5F7] hover:border-violet-400/45 hover:bg-white/[0.08] hover:text-white hover:shadow-[0_10px_26px_-14px_rgba(139,92,246,0.35)]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border border-white/10 bg-[#121220] text-[#F5F5F7] hover:border-violet-400/35 hover:bg-[#19192D]",
+        ghost: "text-zinc-300 hover:bg-white/[0.07] hover:text-white",
+        link: "text-violet-300 underline-offset-4 hover:underline hover:text-violet-200 hover:translate-y-0",
       },
       size: {
         default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
+        sm: "h-9 rounded-lg px-3",
+        lg: "h-11 rounded-xl px-8",
         icon: "h-10 w-10",
       },
     },

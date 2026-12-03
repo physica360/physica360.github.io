@@ -256,6 +256,7 @@ function writeDiscoveryFiles() {
     { loc: `${SITE_URL}/create/`, lastmod: today, changefreq: 'monthly', priority: '0.8' },
     { loc: `${SITE_URL}/studio/`, lastmod: today, changefreq: 'monthly', priority: '0.7' },
     { loc: `${SITE_URL}/about/`, lastmod: today, changefreq: 'monthly', priority: '0.7' },
+    { loc: `${SITE_URL}/support/`, lastmod: today, changefreq: 'monthly', priority: '0.7' },
     { loc: `${SITE_URL}/privacy/`, lastmod: today, changefreq: 'yearly', priority: '0.3' },
     { loc: `${SITE_URL}/terms/`, lastmod: today, changefreq: 'yearly', priority: '0.3' },
     ...TOPICS.map((t) => ({
@@ -409,6 +410,7 @@ function main() {
     '/create',
     '/studio',
     '/about',
+    '/support',
     '/privacy',
     '/terms',
     ...TOPICS.map((t) => `/topics/${t.slug}`),

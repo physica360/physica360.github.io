@@ -35,6 +35,7 @@ import SplitText from './ui/SplitText';
 import { Logo } from './Logo';
 import type { OfferBanner } from './AdminPanel';
 import { LEARN_GUIDES, SEO_CATALOG, TOPICS } from '../seo/seoConfig';
+import { EDUCATIONAL_DISCLAIMER } from '../config/site';
 import { MagneticButton, PlanetGravityLab, SpotlightTiltCard } from './InteractiveEffects';
 import { ViewportCanvas } from './ViewportCanvas';
 
@@ -114,44 +115,7 @@ export function LandingView({
   const pageScopeRef = useRef<HTMLDivElement | null>(null);
   const totalModelCount = PRESET_SHOWCASE.length + adminModels.length;
   const activeOffers = useMemo(
-    () =>
-      (offers && offers.length > 0
-        ? offers.filter((o) => o.active !== false)
-        : [
-            {
-              id: 'default-pro',
-              badge: 'LIMITED LAUNCH OFFER • 60% OFF',
-              title: 'Unlock Unlimited AI 3D Model Synthesis',
-              subtitle: 'Web-researched Three.js models, 4K GLB export & Dissect Mode.',
-              ctaText: 'Claim Pro Access',
-              ctaAction: 'pricing' as const,
-              accentColor: '#38BDF8',
-              highlightTag: '₹499/mo',
-              active: true,
-            },
-            {
-              id: 'default-studio',
-              badge: 'GEMINI WEB RESEARCH ENGINE',
-              title: 'Generate Any Machine, Organ or Cosmos',
-              subtitle: 'AI researches real anatomy & engineering before sculpting.',
-              ctaText: 'Launch AI Lab',
-              ctaAction: 'generator' as const,
-              accentColor: '#A855F7',
-              highlightTag: '2-Stage AI',
-              active: true,
-            },
-            {
-              id: 'default-annual',
-              badge: 'CREATOR ANNUAL PASS • SAVE ₹4,000',
-              title: '30+ Interactive Exhibits + Custom Studio',
-              subtitle: 'Full access to Physics, Space, Cardiology & Engineering labs.',
-              ctaText: 'Explore Pro Plans',
-              ctaAction: 'pricing' as const,
-              accentColor: '#10B981',
-              highlightTag: 'Best Value',
-              active: true,
-            },
-          ]),
+    () => (offers && offers.length > 0 ? offers.filter((o) => o.active !== false) : []),
     [offers]
   );
 
@@ -1052,30 +1016,30 @@ export function LandingView({
         </div>
       </section>
 
-      {/* SECTION 4: HIGHSPEED SUBSCRIPTION & PLATFORM CAPABILITIES SHOWCASE */}
+      {/* SECTION 4: CLEAR PRICING TIER OVERVIEW (EXPLORER / SCHOLAR / CREATOR) */}
       <section className="reveal-band relative z-10 mx-auto max-w-7xl px-4 pt-6 pb-8 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-r from-[#140E24] via-[#0B0C16] to-[#08131E] p-7 sm:p-10">
+        <div className="rounded-3xl border border-violet-500/25 bg-gradient-to-r from-[#140E24] via-[#0B0C16] to-[#08131E] p-7 sm:p-10">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/35 bg-violet-500/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-violet-200">
                 <Crown className="h-3 w-3" />
-                PHYSICA360 PRO • UNLOCK FULL STUDIO
+                EXPLORER · SCHOLAR · CREATOR PLANS
               </span>
               <h2 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Build Unlimited Web-Researched 3D Models &amp; Export GLB
+                Start Free on Explorer — Upgrade Only When You Need More
               </h2>
               <p className="mt-2 text-sm text-[#A5A6C2]">
-                Every Physica360 Pro subscription includes priority 2-stage Gemini Web Research 3D synthesis, full Dissect &amp; Slice cutaway mode, interactive GSAP guided camera tours, and instant 3D GLB file exports.
+                All 34+ curated 3D simulations and 2 free AI builds are open on Explorer. Scholar unlocks Dissect &amp; GLB exports for serious students, and Creator equips coaching institutes and teachers with 40 seats, batch sharing, and Three.js code export.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <button
                 type="button"
                 onClick={onOpenPricing}
-                className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-xs font-bold text-black shadow-lg shadow-amber-500/20 hover:bg-amber-300 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-xs font-bold text-black shadow-lg shadow-violet-500/20 hover:bg-violet-100 transition-all cursor-pointer"
               >
-                <Crown className="h-4 w-4" />
-                <span>Upgrade to Pro (Save 20%)</span>
+                <Crown className="h-4 w-4 text-violet-600" />
+                <span>Compare Plans &amp; Limits</span>
               </button>
               <button
                 type="button"
@@ -1083,7 +1047,7 @@ export function LandingView({
                 className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-3 text-xs font-semibold text-white hover:bg-white/10 transition-all cursor-pointer"
               >
                 <Sparkles className="h-4 w-4 text-violet-300" />
-                <span>Try 2 Free Builds</span>
+                <span>Try 2 Free AI Builds</span>
               </button>
             </div>
           </div>
@@ -1330,6 +1294,9 @@ export function LandingView({
             <a href="/about" onClick={(e) => handleLinkClick(e, '/about')} className="hover:text-white">
               About
             </a>
+            <a href="/support" onClick={(e) => handleLinkClick(e, '/support')} className="hover:text-white">
+              Support
+            </a>
             <a href="/privacy" onClick={(e) => handleLinkClick(e, '/privacy')} className="hover:text-white">
               Privacy
             </a>
@@ -1337,6 +1304,11 @@ export function LandingView({
               Terms
             </a>
           </nav>
+        </div>
+        <div className="mx-auto mt-6 max-w-7xl border-t border-white/5 px-4 pt-5 sm:px-6 lg:px-8">
+          <p className="text-[11px] leading-relaxed text-zinc-500">
+            {EDUCATIONAL_DISCLAIMER}
+          </p>
         </div>
       </footer>
     </div>

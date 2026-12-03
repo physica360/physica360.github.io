@@ -57,6 +57,7 @@ type ViewMode =
   | 'for-institutes'
   | 'docs'
   | 'about'
+  | 'support'
   | 'privacy'
   | 'terms'
   | 'notfound';
@@ -95,6 +96,7 @@ function resolveRouteFromLocation(): { mode: ViewMode; slug: string; path: strin
   if (pathname === '/docs' || pathname === '/guides') return { mode: 'docs', slug: '', path: '/docs' };
   if (pathname === '/learn') return { mode: 'learn-index', slug: '', path: '/learn' };
   if (pathname === '/about' || pathname === '/vision') return { mode: 'about', slug: '', path: '/about' };
+  if (pathname === '/support') return { mode: 'support', slug: '', path: '/support' };
   if (pathname === '/privacy') return { mode: 'privacy', slug: '', path: '/privacy' };
   if (pathname === '/terms') return { mode: 'terms', slug: '', path: '/terms' };
   if (pathname.startsWith('/model/')) {
@@ -159,6 +161,7 @@ function AppContent() {
       else if (mode === 'topic' && slug) navigateToPath(`/topics/${encodeURIComponent(slug)}`);
       else if (mode === 'learn' && slug) navigateToPath(`/learn/${encodeURIComponent(slug)}`);
       else if (mode === 'about') navigateToPath('/about');
+      else if (mode === 'support') navigateToPath('/support');
       else if (mode === 'privacy') navigateToPath('/privacy');
       else if (mode === 'terms') navigateToPath('/terms');
       else navigateToPath('/');
@@ -733,8 +736,14 @@ function AppContent() {
             <NotFoundPage onNavigate={navigateToPath} />
           );
         })()
-      ) : viewMode === 'about' || viewMode === 'privacy' || viewMode === 'terms' ? (
-        <StaticInfoPage page={viewMode} onNavigate={navigateToPath} />
+      ) : viewMode === 'about' || viewMode === 'support' || viewMode === 'privacy' || viewMode === 'terms' ? (
+        <StaticInfoPage
+          mode={viewMode}
+          onNavigate={navigateToPath}
+          currentUser={currentUser}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenProfile={() => setShowProfileSidebar(true)}
+        />
       ) : viewMode === 'notfound' ? (
         <NotFoundPage onNavigate={navigateToPath} />
       ) : viewMode === 'model' ? (

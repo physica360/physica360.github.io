@@ -1,11 +1,19 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type ButtonHTMLAttributes,
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { ArrowUpRight, Play, RotateCcw } from 'lucide-react';
+import { ArrowUpRight, RotateCcw } from 'lucide-react';
+import { AnimatedTabs, type AnimatedTabItem } from './ui/AnimatedTabs';
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 /**
  * 1. CursorGravityField
@@ -16,8 +24,7 @@ export function CursorGravityField() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (prefersReducedMotion()) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -148,18 +155,21 @@ export function CursorGravityField() {
 
 /**
  * 2. SpotlightTiltCard
- * Cursor-reactive 3D perspective tilt card with subtle hairline edge & technical surface glow.
+ * Cursor-reactive 3D perspective tilt card with subtle hairline edge,
+ * border-glow illumination, and hover shadow elevation.
  */
 interface SpotlightTiltCardProps {
   children: ReactNode;
   className?: string;
   onClick?: () => void;
+  disableTilt?: boolean;
 }
 
 export function SpotlightTiltCard({
   children,
   className = '',
   onClick,
+  disableTilt = false,
 }: SpotlightTiltCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [spot, setSpot] = useState({ x: 50, y: 50, active: false });
@@ -171,9 +181,14 @@ export function SpotlightTiltCard({
     const rect = el.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * 100;
     const py = ((e.clientY - rect.top) / rect.height) * 100;
-    const rx = ((py - 50) / 50) * -3.0;
-    const ry = ((px - 50) / 50) * 3.0;
     setSpot({ x: px, y: py, active: true });
+
+    if (disableTilt || prefersReducedMotion()) {
+      setTilt({ rx: 0, ry: 0 });
+      return;
+    }
+    const rx = ((py - 50) / 50) * -2.8;
+    const ry = ((px - 50) / 50) * 2.8;
     setTilt({ rx, ry });
   }
 
@@ -189,19 +204,33 @@ export function SpotlightTiltCard({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       style={{
-        transform: `perspective(950px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+        transform:
+          tilt.rx === 0 && tilt.ry === 0
+            ? undefined
+            : `perspective(950px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
         transition: spot.active
-          ? 'transform 110ms ease-out'
-          : 'transform 320ms cubic-bezier(0.16, 1, 0.3, 1)',
+          ? 'transform 120ms ease-out, border-color 550ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1)'
+          : 'transform 550ms cubic-bezier(0.22, 1, 0.36, 1), border-color 550ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1)',
       }}
-      className={`relative overflow-hidden rounded-2xl border border-violet-500/15 bg-[#0C0B14] will-change-transform ${className}`}
+      className={`physica-card relative overflow-hidden rounded-2xl border border-violet-500/15 bg-[#0C0B14] will-change-transform ${className}`}
     >
+      {/* Subtle cursor spotlight */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-200"
+        className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-[500ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:hidden"
         style={{
           opacity: spot.active ? 1 : 0,
-          background: `radial-gradient(320px circle at ${spot.x}% ${spot.y}%, rgba(139, 92, 246, 0.14), transparent 70%)`,
+          background: `radial-gradient(340px circle at ${spot.x}% ${spot.y}%, rgba(139, 92, 246, 0.15), transparent 70%)`,
+        }}
+      />
+      {/* Illuminated border ring following pointer */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] border border-violet-400/35 transition-opacity duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:hidden"
+        style={{
+          opacity: spot.active ? 1 : 0,
+          maskImage: `radial-gradient(240px circle at ${spot.x}% ${spot.y}%, black, transparent 75%)`,
+          WebkitMaskImage: `radial-gradient(240px circle at ${spot.x}% ${spot.y}%, black, transparent 75%)`,
         }}
       />
       {children}
@@ -211,9 +240,14 @@ export function SpotlightTiltCard({
 
 /**
  * 3. MagneticButton
- * Tactile cursor-following micro-shift button for primary CTAs.
+ * Tactile cursor-following micro-shift button for primary CTAs with
+ * 0.55s cubic-bezier(0.22, 1, 0.36, 1) ease, border-glow sweep, and active:scale-[0.97].
  */
-interface MagneticButtonProps {
+interface MagneticButtonProps
+  extends Omit<
+    ButtonHTMLAttributes<HTMLButtonElement>,
+    'type' | 'onClick' | 'disabled' | 'className' | 'children'
+  > {
   children: ReactNode;
   onClick?: () => void;
   type?: 'button' | 'submit';
@@ -227,12 +261,13 @@ export function MagneticButton({
   type = 'button',
   disabled = false,
   className = '',
+  ...rest
 }: MagneticButtonProps) {
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
 
   function handleMove(e: MouseEvent<HTMLButtonElement>) {
-    if (disabled || !btnRef.current) return;
+    if (disabled || !btnRef.current || prefersReducedMotion()) return;
     const rect = btnRef.current.getBoundingClientRect();
     const dx = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
     const dy = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
@@ -255,10 +290,11 @@ export function MagneticButton({
         transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
         transition:
           offset.x === 0 && offset.y === 0
-            ? 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)'
-            : 'transform 80ms ease-out',
+            ? 'transform 550ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1), background-color 500ms cubic-bezier(0.22, 1, 0.36, 1), border-color 500ms cubic-bezier(0.22, 1, 0.36, 1)'
+            : 'transform 90ms ease-out',
       }}
-      className={className}
+      className={`physica-border-sweep active:scale-[0.97] [&_svg.lucide]:stroke-[1.75] [&_svg]:shrink-0 ${className}`}
+      {...rest}
     >
       {children}
     </button>
@@ -300,11 +336,21 @@ export function PlanetGravityLab({ onLaunchWithGravity }: PlanetGravityLabProps)
 
   const physicsRef = useRef({
     y: 100, // meters
-    v: 0,   // m/s
+    v: 0, // m/s
     bounces: 0,
     lastTime: performance.now(),
   });
   const resetTimerRef = useRef<number | null>(null);
+
+  const planetTabs = useMemo<ReadonlyArray<AnimatedTabItem<string>>>(
+    () =>
+      PLANETS.map((planet) => ({
+        value: planet.id,
+        label: planet.name,
+        badge: `${planet.g.toFixed(1)} m/s²`,
+      })),
+    [],
+  );
 
   // Reset & drop from 100m when planet changes
   useEffect(() => {
@@ -331,8 +377,8 @@ export function PlanetGravityLab({ onLaunchWithGravity }: PlanetGravityLabProps)
     let raf = 0;
     const restitution = 0.76; // Coeff of restitution (steel on stone)
     const timeScale = selected.g > 15 ? 1.0 : selected.g < 2 ? 1.4 : 1.2;
+    const reduced = prefersReducedMotion();
 
-    // Continuous live Newtonian gravity loop
     function loop(now: number) {
       const dt = Math.min(0.035, (now - physicsRef.current.lastTime) / 1000) * timeScale;
       physicsRef.current.lastTime = now;
@@ -351,8 +397,10 @@ export function PlanetGravityLab({ onLaunchWithGravity }: PlanetGravityLabProps)
           state.v = -state.v * restitution;
           state.bounces += 1;
           setBounceCount(state.bounces);
-          setImpactFlash(true);
-          window.setTimeout(() => setImpactFlash(false), 90);
+          if (!reduced) {
+            setImpactFlash(true);
+            window.setTimeout(() => setImpactFlash(false), 90);
+          }
 
           // If bounce energy has decayed, settle and re-drop from 100m
           if (state.v < 1.2 && state.bounces >= 4) {
@@ -407,11 +455,11 @@ export function PlanetGravityLab({ onLaunchWithGravity }: PlanetGravityLabProps)
   const visualTopPx = ((100 - heightMeters) / 100) * shaftHeightPx;
 
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-6 lg:p-8">
+    <div className="physica-card rounded-2xl border border-white/[0.08] bg-[#111113] p-6 lg:p-8">
       <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#8A8A93]">
-            <span className="size-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span className="size-2 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none"></span>
             <span>Continuous Bouncing Kinematics · Real Physics</span>
           </div>
           <h3 className="mt-2 text-2xl font-semibold tracking-tight text-[#F5F5F7]">
@@ -423,32 +471,25 @@ export function PlanetGravityLab({ onLaunchWithGravity }: PlanetGravityLabProps)
             gravitational acceleration causes violent, rapid-fire impacts.
           </p>
 
-          {/* Planet Switcher Buttons */}
-          <div className="mt-5 flex flex-wrap gap-2">
-            {PLANETS.map((planet) => {
-              const active = planet.id === selected.id;
-              return (
-                <button
-                  key={planet.id}
-                  type="button"
-                  onClick={() => setSelected(planet)}
-                  className={`rounded-xl border px-3.5 py-2 text-xs font-mono transition-all whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'border-white bg-white text-black font-semibold shadow-md'
-                      : 'border-white/[0.08] bg-[#0A0A0B] text-[#8A8A93] hover:border-white/25 hover:text-white'
-                  }`}
-                >
-                  {planet.name}{' '}
-                  <span className="opacity-70 tabular-nums">
-                    {planet.g.toFixed(1)} m/s²
-                  </span>
-                </button>
-              );
-            })}
+          {/* Animated Planet Switcher */}
+          <div className="mt-5">
+            <AnimatedTabs
+              items={planetTabs}
+              value={selected.id}
+              onChange={(planetId) => {
+                const next = PLANETS.find((p) => p.id === planetId);
+                if (next) setSelected(next);
+              }}
+              variant="glass"
+              size="sm"
+              wrap
+              ariaLabel="Select planet gravity"
+              className="inline-flex border-white/[0.08] bg-[#0A0A0B]"
+            />
           </div>
 
           {/* Live Scientific Telemetry Grid */}
-          <div className="mt-6 grid grid-cols-4 gap-3 border-t border-white/[0.08] pt-5">
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-white/[0.08] pt-5">
             <div>
               <div className="font-mono text-[10px] text-[#8A8A93]">ALTITUDE</div>
               <div className="mt-1 font-mono text-lg font-semibold text-white tabular-nums">
@@ -483,18 +524,26 @@ export function PlanetGravityLab({ onLaunchWithGravity }: PlanetGravityLabProps)
             <button
               type="button"
               onClick={handleReDrop}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-[#F5F5F7] transition-all hover:bg-white/10 whitespace-nowrap shrink-0"
+              className="group physica-interactive physica-border-sweep inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-[#F5F5F7] transition-all duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-violet-400/40 hover:bg-white/10 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-              Drop Again from 100m
+              <RotateCcw
+                className="h-3.5 w-3.5 text-emerald-400 physica-icon-nudge group-hover:-rotate-45"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Drop Again from 100m</span>
             </button>
             <button
               type="button"
               onClick={() => onLaunchWithGravity(selected.name, selected.g)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-[#0A0A0B] transition-all hover:bg-neutral-200 shadow-md whitespace-nowrap shrink-0"
+              className="group physica-interactive physica-border-sweep inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-[#0A0A0B] shadow-md transition-all duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-violet-100 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Simulate 3D Rocket on {selected.name}
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Simulate 3D Rocket on {selected.name}</span>
+              <ArrowUpRight
+                className="h-3.5 w-3.5 physica-icon-nudge physica-icon-nudge-diag"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>

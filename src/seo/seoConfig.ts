@@ -427,6 +427,23 @@ function resolveRouteSeoRaw(
     };
   }
 
+  if (cleanPath === '/support') {
+    return {
+      title: 'Support, Billing & Contact | Physica360',
+      description: fitDescription(
+        'Get help with Physica360 classrooms, institutional seats, billing, cancellation, refund terms, and direct creator support.',
+        'Direct support for students, teachers, and institutes.'
+      ),
+      canonical: `${cleanUrl}/support`,
+      robots: robotsIndex,
+      ogType: 'website',
+      ogImage: defaultOg,
+      ogImageAlt: 'Physica360 Support and Billing Policy',
+      h1: 'Support, Billing & Cancellation Policy',
+      jsonLd: buildBaseOrgAndSiteJsonLd(cleanUrl),
+    };
+  }
+
   if (cleanPath === '/privacy') {
     return {
       title: 'Privacy Policy | Physica360',

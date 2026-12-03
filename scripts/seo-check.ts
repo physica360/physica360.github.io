@@ -23,6 +23,7 @@ function main() {
     '/create',
     '/studio',
     '/about',
+    '/support',
     '/privacy',
     '/terms',
     ...TOPICS.map((t) => `/topics/${t.slug}`),
