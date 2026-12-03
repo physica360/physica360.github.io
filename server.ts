@@ -324,7 +324,7 @@ STRICT RULES FOR \`builderCode\`:
 
 
 const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions';
-const NVIDIA_MODELS = (process.env.NVIDIA_MODELS || 'mistralai/mistral-large-4-1t-a52b,nvidia/nemotron-3-ultra-550b-a55b')
+const NVIDIA_MODELS = (process.env.NVIDIA_MODELS || 'nvidia/nemotron-3.5-bolt-e4b,mistralai/mistral-large-4-1t-a52b')
   .split(',')
   .map((m) => m.trim())
   .filter(Boolean);
@@ -956,6 +956,21 @@ async function startServer() {
           out.push({ model: c.model, ok: false, ms: Date.now() - t, status: d.httpStatus, error: d.message.slice(0, 140) });
         }
       }
+    }
+    if (req.query.full === '1') {
+      const t = Date.now();
+      const nv = await generateWithNvidia('working model of a pulley system lifting a load');
+      let valid = false; let quality = 0; let chars = 0;
+      if (nv) {
+        chars = nv.text.length;
+        try {
+          const parsed = JSON.parse(nv.text.slice(nv.text.indexOf('{'), nv.text.lastIndexOf('}') + 1));
+          valid = typeof parsed.builderCode === 'string' && parsed.builderCode.length > 500;
+          quality = valid ? 1 : 0;
+        } catch { valid = false; }
+      }
+      res.json({ gemini: out, nvidiaConfigured: Boolean(process.env.NVIDIA_API_KEY), nvidiaRun: { ok: Boolean(nv), ms: Date.now() - t, model: nv?.model ?? null, chars, valid, quality } });
+      return;
     }
     res.json({ gemini: out, nvidiaConfigured: Boolean(process.env.NVIDIA_API_KEY) });
   });
