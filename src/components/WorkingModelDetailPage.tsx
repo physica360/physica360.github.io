@@ -367,15 +367,15 @@ export function WorkingModelDetailPage({
             {telemetry && (
               <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-3 font-mono text-[10px]">
                 <div className="rounded-lg bg-white/[0.04] p-2">
-                  <span className="text-zinc-500">{telemetry.customLabel}</span>
+                  <span className="text-zinc-500">{telemetry.customLabel || 'Metric'}</span>
                   <span className="block text-xs text-white">
-                    {telemetry.customValue.toFixed(1)} {telemetry.customUnit}
+                    {Number(telemetry.customValue ?? 0).toFixed(1)} {telemetry.customUnit || ''}
                   </span>
                 </div>
                 <div className="rounded-lg bg-white/[0.04] p-2">
-                  <span className="text-zinc-500">Power / Rate</span>
+                  <span className="text-zinc-500">Power / Energy</span>
                   <span className="block text-xs text-cyan-300">
-                    {telemetry.energy.toFixed(1)}
+                    {Number(telemetry.totalEnergy ?? telemetry.kineticEnergy ?? 0).toFixed(1)} J
                   </span>
                 </div>
               </div>

@@ -781,17 +781,31 @@ export function LandingView({
                 key={wm.id}
                 href={`/build-lab/${wm.slug}`}
                 onClick={(e) => handleLinkClick(e, `/build-lab/${wm.slug}`)}
-                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#101018] p-4 hover:border-violet-500/45 transition-all"
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#101018] hover:border-violet-500/45 transition-all"
               >
                 <div>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-violet-300">
-                    {wm.topic}
-                  </span>
-                  <h3 className="mt-1.5 text-sm font-semibold text-white group-hover:text-violet-200">
-                    {wm.title}
-                  </h3>
+                  {wm.thumbnail && (
+                    <div className="relative h-28 w-full overflow-hidden bg-[#06060C]">
+                      <img
+                        src={wm.thumbnail}
+                        alt={wm.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#101018] via-transparent to-transparent opacity-80" />
+                    </div>
+                  )}
+                  <div className="p-4 pb-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-violet-300">
+                      {wm.topic}
+                    </span>
+                    <h3 className="mt-1.5 text-sm font-semibold text-white group-hover:text-violet-200">
+                      {wm.title}
+                    </h3>
+                  </div>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-3 font-mono text-[10px] text-zinc-400">
+                <div className="mx-4 mb-4 mt-2 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-3 font-mono text-[10px] text-zinc-400">
                   <span>{wm.classBand}</span>
                   <span className="text-right text-emerald-300">{wm.costRangeLabel}</span>
                   <span>{wm.buildTimeLabel}</span>

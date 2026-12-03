@@ -4,6 +4,7 @@ export const WORKING_MODELS: WorkingModelProject[] = [
   {
     slug: 'footstep-piezo-generator',
     id: 'wm-footstep-piezo',
+    thumbnail: '/thumbs/working/footstep-piezo-generator.jpg',
     title: 'Footstep Piezo/Dynamo Generator',
     subtitle: 'Harvesting Mechanical Footstep Energy into Regulated DC Power',
     topic: 'Energy',
@@ -287,6 +288,7 @@ export const WORKING_MODELS: WorkingModelProject[] = [
   {
     slug: 'co2-to-hydrogen-converter',
     id: 'wm-co2-hydrogen',
+    thumbnail: '/thumbs/working/co2-hydrogen-converter.jpg',
     title: 'CO₂ to Hydrogen Converter Rig',
     subtitle: 'Electrolysis–Catalyst Demonstration with Gas Capture Burettes',
     topic: 'Chemistry',
@@ -574,6 +576,7 @@ export const WORKING_MODELS: WorkingModelProject[] = [
   {
     slug: 'acid-base-neutralization-rig',
     id: 'wm-acid-base-ph',
+    thumbnail: '/thumbs/working/acid-base-neutralization-rig.jpg',
     title: 'Acid–Base Neutralization & pH Rig',
     subtitle: 'Magnetic Stirrer Titration with Live Universal Indicator Color Shift',
     topic: 'Chemistry',
@@ -855,6 +858,7 @@ export const WORKING_MODELS: WorkingModelProject[] = [
   {
     slug: 'motion-sensor-robot',
     id: 'wm-motion-robot',
+    thumbnail: '/thumbs/working/motion-sensor-robot.jpg',
     title: 'Motion Sensor Robot',
     subtitle: 'HC-SR501 PIR Fresnel Detection with Servo Tracking & Alert Arm',
     topic: 'Robotics',
@@ -1142,6 +1146,7 @@ export const WORKING_MODELS: WorkingModelProject[] = [
   {
     slug: 'obstacle-avoiding-car',
     id: 'wm-obstacle-car',
+    thumbnail: '/thumbs/working/obstacle-avoiding-car.jpg',
     title: 'Automatic Obstacle-Avoiding Car',
     subtitle: '40 kHz Ultrasonic Echo Ranging & L298N Differential Steering',
     topic: 'Robotics',

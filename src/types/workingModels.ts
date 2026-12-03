@@ -68,6 +68,7 @@ export interface WorkingModelProject {
   buildTimeLabel: string;
   buildTimeTier: WorkingModelBuildTimeTier;
   difficulty: WorkingModelDifficulty;
+  thumbnail?: string;
   summary: string;
   spec: SimulationSpec;
   howItWorks: {

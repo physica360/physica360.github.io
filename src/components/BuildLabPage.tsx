@@ -250,23 +250,52 @@ export function BuildLabPage({
               {filteredModels.map((project) => (
                 <SpotlightTiltCard
                   key={project.id}
-                  className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#0E0E15] p-6 hover:border-violet-500/45 transition-all"
+                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#0E0E15] hover:border-violet-500/45 transition-all"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
-                          TOPIC_ACCENTS[project.topic]
-                        }`}
+                    {project.thumbnail && (
+                      <a
+                        href={`/build-lab/${project.slug}`}
+                        onClick={(e) => handleNav(e, `/build-lab/${project.slug}`)}
+                        className="relative block h-44 w-full overflow-hidden bg-[#06060C]"
                       >
-                        {project.topic}
-                      </span>
-                      <span className="font-mono text-[11px] text-zinc-400">
-                        {project.spec.controls.length} Sliders · {project.spec.hotspots?.length || 0} Pins
-                      </span>
-                    </div>
+                        <img
+                          src={project.thumbnail}
+                          alt={project.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0E0E15] via-transparent to-transparent opacity-85" />
+                        <span
+                          className={`absolute left-3 top-3 rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider backdrop-blur-md ${
+                            TOPIC_ACCENTS[project.topic]
+                          }`}
+                        >
+                          {project.topic}
+                        </span>
+                        <span className="absolute right-3 top-3 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] text-emerald-300 backdrop-blur-md">
+                          WebGL2 · 60fps
+                        </span>
+                      </a>
+                    )}
+                    <div className="p-6">
+                      {!project.thumbnail && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
+                              TOPIC_ACCENTS[project.topic]
+                            }`}
+                          >
+                            {project.topic}
+                          </span>
+                          <span className="font-mono text-[11px] text-zinc-400">
+                            {project.spec.controls.length} Sliders · {project.spec.hotspots?.length || 0} Pins
+                          </span>
+                        </div>
+                      )}
 
-                    <h2 className="mt-4 font-['Outfit'] text-xl font-semibold text-white group-hover:text-violet-200 transition-colors">
+                    <h2 className={`${project.thumbnail ? 'mt-0' : 'mt-4'} font-['Outfit'] text-xl font-semibold text-white group-hover:text-violet-200 transition-colors`}>
                       <a
                         href={`/build-lab/${project.slug}`}
                         onClick={(e) => handleNav(e, `/build-lab/${project.slug}`)}
@@ -319,8 +348,9 @@ export function BuildLabPage({
                       </div>
                     </div>
                   </div>
+                  </div>
 
-                  <div className="mt-6 border-t border-white/10 pt-4">
+                  <div className="border-t border-white/10 px-6 py-4">
                     <a
                       href={`/build-lab/${project.slug}`}
                       onClick={(e) => handleNav(e, `/build-lab/${project.slug}`)}
