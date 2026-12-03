@@ -322,6 +322,53 @@ STRICT RULES FOR \`builderCode\`:
 - Construct at least 12–30 sculpted sub-elements grouped cleanly into \`THREE.Group\`s so Exploded View and Cross-Section Slicing look incredible!
 - Always create 3–5 accurate \`hotspots\` matching real world positions inside \`root\`!`;
 
+
+const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const NVIDIA_MODELS = (process.env.NVIDIA_MODELS || 'mistralai/mistral-large-4-1t-a52b,nvidia/nemotron-3-ultra-550b-a55b')
+  .split(',')
+  .map((m) => m.trim())
+  .filter(Boolean);
+
+const NVIDIA_JSON_CONTRACT = `Return ONLY raw valid JSON (no markdown fences) with keys: title, subtitle, category, explanation, funFact, equations (array of {label,formula,description}), controls (array of {key,label,unit,min,max,step,defaultValue}), hotspots (array of {id,number,label,role,description,position:[x,y,z],cameraPos:[x,y,z],lookAt:[x,y,z]}), cameraDistance, cameraHeight, showGrid, showStars, accentHex, secondaryHex, builderCode.
+builderCode must be valid ES6 JavaScript using only THREE, root, params and utils, must add at least 12 meshes to root, and must end with: function update(dt, elapsed, params) { }`;
+
+async function generateWithNvidia(prompt: string): Promise<{ text: string; model: string } | null> {
+  const key = process.env.NVIDIA_API_KEY;
+  if (!key || key.length < 20) return null;
+  for (const model of NVIDIA_MODELS) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 130000);
+      const res = await fetch(NVIDIA_ENDPOINT, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: `${SYSTEM_INSTRUCTION}\n\n${NVIDIA_JSON_CONTRACT}` },
+            { role: 'user', content: expandUserPromptFor3DArchitect(prompt) },
+          ],
+          temperature: 0.45,
+          max_tokens: 8000,
+          response_format: { type: 'json_object' },
+        }),
+      });
+      clearTimeout(timer);
+      if (!res.ok) {
+        console.warn(`[Physica360 AI] NVIDIA ${model} HTTP ${res.status}`);
+        continue;
+      }
+      const data = (await res.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
+      const text = data?.choices?.[0]?.message?.content ?? '';
+      if (text && text.trim().length > 200) return { text, model };
+    } catch (err) {
+      console.warn(`[Physica360 AI] NVIDIA ${model} failed:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return null;
+}
+
 function extractApiErrorDetails(err: unknown): {
   httpStatus: number;
   message: string;
@@ -901,6 +948,7 @@ async function startServer() {
       ai: {
         geminiKeyConfigured: Boolean(key && key !== 'MY_GEMINI_API_KEY'),
         models: getConfiguredModelCascade().map((m) => m.model),
+        nvidiaConfigured: Boolean(process.env.NVIDIA_API_KEY && (process.env.NVIDIA_API_KEY as string).length > 20),
       },
       firebase: Boolean(firestoreDb),
     });
@@ -1802,14 +1850,32 @@ function synthesizeProceduralFallback(prompt: string) {
     let spec: any = null;
     let modelUsed = '';
     let qualityScore = 0;
+    let aiText = '';
 
     if (ai) {
       try {
         const result = await generateWithRetry(ai, prompt);
-        const response = result.response;
+        aiText = result.response.text ?? '';
         modelUsed = result.modelUsed;
         qualityScore = result.qualityScore;
-        let rawText = (response.text ?? '')
+      } catch (geminiErr: unknown) {
+        const details = extractApiErrorDetails(geminiErr);
+        console.warn(`[Physica360 AI] Gemini synthesis failed (${details.httpStatus}): ${details.message}`);
+      }
+    }
+
+    if (!aiText.trim()) {
+      const nvidiaResult = await generateWithNvidia(prompt);
+      if (nvidiaResult) {
+        aiText = nvidiaResult.text;
+        modelUsed = nvidiaResult.model;
+        console.log(`[Physica360 AI] Falling back to NVIDIA ${nvidiaResult.model}`);
+      }
+    }
+
+    if (aiText.trim()) {
+      try {
+        let rawText = aiText
           .trim()
           .replace(/^```(?:json)?\s*/i, '')
           .replace(/\s*```$/i, '')
@@ -1971,9 +2037,8 @@ function synthesizeProceduralFallback(prompt: string) {
             sourcePrompt: prompt,
           };
         }
-      } catch (geminiErr: unknown) {
-        const details = extractApiErrorDetails(geminiErr);
-        console.warn(`[Physica360 AI] Synthesis failed (${details.httpStatus}): ${details.message}`);
+      } catch (parseErr) {
+        console.warn('[Physica360 AI] Could not parse model JSON:', parseErr);
       }
     }
 
