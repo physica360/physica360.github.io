@@ -19,6 +19,7 @@ import { SiteNavbar } from './SiteNavbar';
 import {
   CONTACT_EMAIL,
   CREATOR_NAME,
+  CREATOR_PORTFOLIO_URL,
   EDUCATIONAL_DISCLAIMER,
   GITHUB_ISSUES_URL,
   GITHUB_REPO_URL,
@@ -147,6 +148,21 @@ export function StaticInfoPage({
                   </dt>
                   <dd className="mt-1 font-medium text-white">
                     {CREATOR_NAME} · {STUDIO_NAME}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                    Creator Portfolio
+                  </dt>
+                  <dd className="mt-1">
+                    <a
+                      href={CREATOR_PORTFOLIO_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-violet-300 underline underline-offset-4 hover:text-white"
+                    >
+                      swarajpatil1.netlify.app
+                    </a>
                   </dd>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5">

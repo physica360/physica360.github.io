@@ -4,8 +4,9 @@
  * Pure TypeScript only (Node `tsx`-safe for prerender and SEO scripts).
  */
 export const SITE_NAME = 'Physica360';
-export const CREATOR_NAME = 'Jayshri Patil';
+export const CREATOR_NAME = 'Swaraj Patil';
 export const STUDIO_NAME = 'Physica360 Lab';
+export const CREATOR_PORTFOLIO_URL = 'https://swarajpatil1.netlify.app';
 
 export const SITE_URL = (
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SITE_URL) ||

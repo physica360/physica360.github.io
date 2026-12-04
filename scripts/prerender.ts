@@ -205,7 +205,7 @@ function buildRootBody(routePath: string, h1: string, description: string): stri
       <p style="margin-top:14px;color:#A1A1AA;line-height:1.65;">${escapeHtml(wm.subtitle)}. Interactive 3D rig with adjustable parameters, an Indian-rupee parts list and build steps for a Class 8-12 science exhibition.</p>`;
     }
   } else if (routePath === '/about') {
-    extra = `<p style="margin-top:16px;line-height:1.65;color:#D4D4D8;">Physica360 builds browser-native WebGL2 3D model explainers for physics, human anatomy, space, and engineering. Contact: <a href="mailto:${escapeHtml(CONTACT_EMAIL)}" style="color:#C084FC;">${escapeHtml(CONTACT_EMAIL)}</a>.</p>`;
+    extra = `<p style="margin-top:16px;line-height:1.65;color:#D4D4D8;">Physica360 builds browser-native WebGL2 3D model explainers for physics, human anatomy, space, and engineering. Built by Swaraj Patil, Founder &amp; Developer. Creator portfolio: <a href="https://swarajpatil1.netlify.app" style="color:#C084FC;">https://swarajpatil1.netlify.app</a>. Contact: <a href="mailto:${escapeHtml(CONTACT_EMAIL)}" style="color:#C084FC;">${escapeHtml(CONTACT_EMAIL)}</a>.</p>`;
   } else if (routePath === '/404') {
     extra = `<p style="margin-top:16px;line-height:1.65;color:#A1A1AA;">The page you requested could not be found. Browse our <a href="/library" style="color:#C084FC;">3D Model Library</a> or return to the <a href="/" style="color:#C084FC;">Physica360 Home</a>.</p>`;
   }

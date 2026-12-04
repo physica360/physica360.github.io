@@ -170,6 +170,12 @@ export function buildBaseOrgAndSiteJsonLd(siteUrl: string): Array<Record<string,
       url: `${cleanUrl}/`,
       logo: `${cleanUrl}/icon-512.png`,
       sameAs: ['https://github.com/physica360/physica360.github.io'],
+      founder: {
+        '@type': 'Person',
+        name: 'Swaraj Patil',
+        url: 'https://swarajpatil1.netlify.app',
+        jobTitle: 'Founder & Developer',
+      },
     },
     {
       '@context': 'https://schema.org',
