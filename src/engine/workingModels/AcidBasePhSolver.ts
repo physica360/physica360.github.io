@@ -245,9 +245,9 @@ export class AcidBasePhSolver implements PhysicsSolver {
     this.phGlowMat = utils.createMaterial({
       color: '#EF4444',
       emissive: '#EF4444',
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.16,
       roughness: 0.2,
-      opacity: 0.7,
+      opacity: 0.55,
       doubleSided: true,
     });
     const phGlowRing = new THREE.Mesh(

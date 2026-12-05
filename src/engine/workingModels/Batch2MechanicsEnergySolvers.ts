@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import type { TelemetrySnapshot } from '../../types/simulation';
 import type { PhysicsSolver, SolverContext } from '../physicsSolvers';
 import { createSculptUtils, type ParticleUpdater } from '../sculptUtils';
+import {
+  buildArduinoUno,
+  buildBeveledPlinth,
+  buildDetailedSyringe,
+  buildMicroServo,
+} from './hardwareParts';
 
 // ============================================================================
 // 6. Syringe Hydraulic Robotic Arm (wm_hydraulic_arm)
@@ -13,8 +19,8 @@ export class HydraulicArmSolver implements PhysicsSolver {
   private forearm: THREE.Group;
   private clawLeft: THREE.Mesh;
   private clawRight: THREE.Mesh;
-  private masterPlungers: THREE.Mesh[] = [];
-  private slavePlungers: THREE.Mesh[] = [];
+  private masterPlungers: THREE.Group[] = [];
+  private slavePlungers: THREE.Group[] = [];
   private fluidParticles: THREE.InstancedMesh;
   private elapsed = 0;
 
@@ -25,84 +31,48 @@ export class HydraulicArmSolver implements PhysicsSolver {
 
     const utils = createSculptUtils(wrapper, this.particleUpdaters, ctx.maxAnisotropy);
 
-    // Base plinth
-    const plinth = new THREE.Mesh(
-      new THREE.BoxGeometry(5.2, 0.24, 3.4),
-      utils.createMaterial({ color: '#141923', roughness: 0.36, metalness: 0.45 })
-    );
-    plinth.position.set(0, 0.12, 0);
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
+    const plinth = buildBeveledPlinth(5.2, 3.4, 0.24, utils.createMaterial);
     utils.tagLayer(plinth, 'outer');
     wrapper.add(plinth);
 
     // Master syringe control console (left side)
     const consoleBase = new THREE.Mesh(
-      new THREE.BoxGeometry(1.45, 0.32, 2.2),
+      new THREE.BoxGeometry(1.45, 0.28, 2.2),
       utils.createMaterial({ color: '#1e293b', roughness: 0.42, metalness: 0.35 })
     );
-    consoleBase.position.set(-1.65, 0.4, 0);
+    consoleBase.position.set(-1.65, 0.38, 0);
     consoleBase.castShadow = true;
     utils.tagLayer(consoleBase, 'outer');
     wrapper.add(consoleBase);
 
-    const glassMat = utils.createMaterial({
-      color: '#bae6fd',
-      roughness: 0.08,
-      metalness: 0.05,
-      transmission: 0.65,
-      opacity: 0.42,
-    });
     const fluidColors = ['#06b6d4', '#f59e0b', '#10b981'];
-    const plungerMat = utils.createMaterial({ color: '#e2e8f0', roughness: 0.35, metalness: 0.55 });
-
     for (let i = 0; i < 3; i++) {
       const zPos = -0.65 + i * 0.65;
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.9, 18), glassMat);
-      barrel.position.set(-1.65, 1.0, zPos);
-      utils.tagLayer(barrel, 'outer');
-      wrapper.add(barrel);
+      const syr = buildDetailedSyringe(0.13, 0.9, fluidColors[i], utils.createMaterial);
+      syr.group.position.set(-1.65, 0.98, zPos);
+      utils.tagLayer(syr.group, 'outer');
+      wrapper.add(syr.group);
+      this.masterPlungers.push(syr.plunger);
 
-      const fluid = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.115, 0.115, 0.55, 16),
-        utils.createMaterial({
-          color: fluidColors[i],
-          emissive: fluidColors[i],
-          emissiveIntensity: 0.25,
-          roughness: 0.15,
-          opacity: 0.78,
-        })
-      );
-      fluid.position.set(-1.65, 0.84, zPos);
-      utils.tagLayer(fluid, 'internal');
-      wrapper.add(fluid);
-
-      const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 12), plungerMat);
-      plunger.position.set(-1.65, 1.45, zPos);
-      utils.tagLayer(plunger, 'internal');
-      wrapper.add(plunger);
-      this.masterPlungers.push(plunger);
-
-      // Silicone hydraulic tube connecting console to arm base
       const tube = utils.createTube(
         [
-          [-1.65, 0.56, zPos],
+          [-1.65, 0.48, zPos],
           [-0.95, 0.32, zPos * 0.6],
           [0.05, 0.34, zPos * 0.3],
           [0.55, 0.55, zPos * 0.2],
         ],
         0.032,
-        utils.createMaterial({ color: fluidColors[i], roughness: 0.25, opacity: 0.82 })
+        utils.createMaterial({ color: fluidColors[i], roughness: 0.2, opacity: 0.82 })
       );
       utils.tagLayer(tube, 'internal');
       wrapper.add(tube);
     }
 
-    // Articulated arm assembly (right side)
-    const woodMat = utils.createMaterial({ color: '#b45309', roughness: 0.52, metalness: 0.1 });
-    const brassMat = utils.createMaterial({ texture: 'brushed_metal', color: '#f59e0b', roughness: 0.28, metalness: 0.82 });
+    // Articulated birch-wood arm assembly (right side)
+    const woodMat = utils.createMaterial({ texture: 'wood_grain', color: '#d97706', roughness: 0.48, metalness: 0.06 });
+    const brassMat = utils.createMaterial({ texture: 'brushed_metal', color: '#f59e0b', roughness: 0.26, metalness: 0.86 });
 
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.28, 24), brassMat);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.28, 28), brassMat);
     pedestal.position.set(0.75, 0.38, 0);
     pedestal.castShadow = true;
     utils.tagLayer(pedestal, 'outer');
@@ -112,7 +82,7 @@ export class HydraulicArmSolver implements PhysicsSolver {
     this.turntable.position.set(0.75, 0.52, 0);
     wrapper.add(this.turntable);
 
-    const turretDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.14, 24), woodMat);
+    const turretDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.14, 28), woodMat);
     turretDeck.position.y = 0.07;
     turretDeck.castShadow = true;
     utils.tagLayer(turretDeck, 'outer');
@@ -128,21 +98,20 @@ export class HydraulicArmSolver implements PhysicsSolver {
     boomStrutL.castShadow = true;
     const boomStrutR = boomStrutL.clone();
     boomStrutR.position.z = -0.14;
+    const pivotPin1 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.42, 14), brassMat);
+    pivotPin1.rotation.x = Math.PI / 2;
     utils.tagLayer(boomStrutL, 'outer');
     utils.tagLayer(boomStrutR, 'outer');
-    this.lowerBoom.add(boomStrutL, boomStrutR);
+    utils.tagLayer(pivotPin1, 'outer');
+    this.lowerBoom.add(boomStrutL, boomStrutR, pivotPin1);
 
     // Slave syringe 1 (boom actuator)
-    const slave1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 14), glassMat);
-    slave1.position.set(-0.22, 0.48, 0);
-    slave1.rotation.z = -0.35;
-    utils.tagLayer(slave1, 'internal');
-    this.lowerBoom.add(slave1);
-    const slaveP1 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 10), plungerMat);
-    slaveP1.position.set(-0.22, 0.72, 0);
-    slaveP1.rotation.z = -0.35;
-    this.slavePlungers.push(slaveP1);
-    this.lowerBoom.add(slaveP1);
+    const slave1 = buildDetailedSyringe(0.085, 0.65, '#f59e0b', utils.createMaterial);
+    slave1.group.position.set(-0.24, 0.48, 0);
+    slave1.group.rotation.z = -0.35;
+    utils.tagLayer(slave1.group, 'internal');
+    this.lowerBoom.add(slave1.group);
+    this.slavePlungers.push(slave1.plunger);
 
     // Forearm pivot
     this.forearm = new THREE.Group();
@@ -152,20 +121,19 @@ export class HydraulicArmSolver implements PhysicsSolver {
     const forearmBeam = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.14, 0.22), woodMat);
     forearmBeam.position.set(0.58, 0, 0);
     forearmBeam.castShadow = true;
+    const pivotPin2 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 14), brassMat);
+    pivotPin2.rotation.x = Math.PI / 2;
     utils.tagLayer(forearmBeam, 'outer');
-    this.forearm.add(forearmBeam);
+    utils.tagLayer(pivotPin2, 'outer');
+    this.forearm.add(forearmBeam, pivotPin2);
 
     // Slave syringe 2 (forearm)
-    const slave2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.58, 14), glassMat);
-    slave2.position.set(0.22, 0.18, 0);
-    slave2.rotation.z = Math.PI / 2;
-    utils.tagLayer(slave2, 'internal');
-    this.forearm.add(slave2);
-    const slaveP2 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 10), plungerMat);
-    slaveP2.position.set(0.45, 0.18, 0);
-    slaveP2.rotation.z = Math.PI / 2;
-    this.slavePlungers.push(slaveP2);
-    this.forearm.add(slaveP2);
+    const slave2 = buildDetailedSyringe(0.075, 0.56, '#10b981', utils.createMaterial);
+    slave2.group.position.set(0.32, 0.18, 0);
+    slave2.group.rotation.z = -Math.PI / 2;
+    utils.tagLayer(slave2.group, 'internal');
+    this.forearm.add(slave2.group);
+    this.slavePlungers.push(slave2.plunger);
 
     // Gripper jaws
     const clawMat = utils.createMaterial({ color: '#38bdf8', roughness: 0.3, metalness: 0.65 });
@@ -180,20 +148,19 @@ export class HydraulicArmSolver implements PhysicsSolver {
     // Target payload cube
     const payload = new THREE.Mesh(
       new THREE.BoxGeometry(0.28, 0.28, 0.28),
-      utils.createMaterial({ color: '#ec4899', roughness: 0.28, metalness: 0.25 })
+      utils.createMaterial({ color: '#ec4899', roughness: 0.32, metalness: 0.15 })
     );
     payload.position.set(1.85, 0.38, 0.55);
     payload.castShadow = true;
     utils.tagLayer(payload, 'outer');
     wrapper.add(payload);
 
-    // Fluid pressure particle flow
-    this.fluidParticles = utils.createParticleFlow(48, {
+    this.fluidParticles = utils.createParticleFlow(36, {
       origin: [-1.5, 0.45, 0],
       direction: [1.2, 0.12, 0],
-      spread: 0.25,
-      speed: 1.6,
-      size: 0.04,
+      spread: 0.22,
+      speed: 1.5,
+      size: 0.032,
       colorStart: '#06b6d4',
       colorEnd: '#10b981',
       linkedParam: 'hydraulicPressure',
@@ -227,22 +194,17 @@ export class HydraulicArmSolver implements PhysicsSolver {
     this.clawLeft.position.z = gripOpen;
     this.clawRight.position.z = -gripOpen;
 
-    // Master & slave syringe plungers
-    const strokes = [
-      (yawRad / 1.4) * 0.18,
-      (boomRad / 1.1) * 0.18,
-      ((100 - clawGrip) / 100) * 0.22,
-    ];
+    const strokes = [(yawRad / 1.4) * 0.16, (boomRad / 1.1) * 0.16, ((100 - clawGrip) / 100) * 0.18];
     for (let i = 0; i < 3; i++) {
-      this.masterPlungers[i].position.y = 1.42 + strokes[i];
+      this.masterPlungers[i].position.y = strokes[i];
     }
-    this.slavePlungers[0].position.y = 0.72 - strokes[1] * 0.5;
-    this.slavePlungers[1].position.x = 0.45 - strokes[2] * 0.4;
+    this.slavePlungers[0].position.y = -strokes[1] * 0.5;
+    this.slavePlungers[1].position.y = -strokes[2] * 0.4;
 
     this.fluidParticles.visible = showTrails;
     for (const u of this.particleUpdaters) u(dt, this.elapsed, params);
 
-    const outputForceN = (pressureKpa * 1000) * 0.000314 * 1.8; // Pascal's Law mechanical advantage
+    const outputForceN = (pressureKpa * 1000) * 0.000314 * 1.8;
     return {
       elapsedTime: this.elapsed,
       kineticEnergy: Number((0.45 * Math.abs(osc) + 0.12).toFixed(2)),
@@ -268,7 +230,6 @@ export class SolarTrackerSolver implements PhysicsSolver {
   private yawTurret: THREE.Group;
   private tiltFrame: THREE.Group;
   private sunOrb: THREE.Mesh;
-  private sunGlow: THREE.Mesh;
   private lightBeam: THREE.Mesh;
   private photonParticles: THREE.InstancedMesh;
   private elapsed = 0;
@@ -280,82 +241,88 @@ export class SolarTrackerSolver implements PhysicsSolver {
 
     const utils = createSculptUtils(wrapper, this.particleUpdaters, ctx.maxAnisotropy);
 
-    // Base plinth
-    const plinth = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 0.22, 3.2),
-      utils.createMaterial({ color: '#111827', roughness: 0.38, metalness: 0.42 })
-    );
-    plinth.position.set(0, 0.11, 0);
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
+    const plinth = buildBeveledPlinth(4.4, 3.2, 0.22, utils.createMaterial);
     utils.tagLayer(plinth, 'outer');
     wrapper.add(plinth);
 
-    // Arduino controller board on base
-    const pcb = new THREE.Mesh(
-      new THREE.BoxGeometry(0.85, 0.08, 0.58),
-      utils.createMaterial({ color: '#0369a1', roughness: 0.35, metalness: 0.3 })
-    );
-    pcb.position.set(-1.35, 0.26, 0.85);
-    utils.tagLayer(pcb, 'internal');
-    wrapper.add(pcb);
+    const arduino = buildArduinoUno(utils.createMaterial);
+    arduino.position.set(-1.35, 0.26, 0.85);
+    utils.tagLayer(arduino, 'internal');
+    wrapper.add(arduino);
 
     // Azimuth yaw servo tower
     const tower = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.34, 0.72, 20),
-      utils.createMaterial({ texture: 'brushed_metal', color: '#475569', roughness: 0.3, metalness: 0.75 })
+      new THREE.CylinderGeometry(0.24, 0.34, 0.72, 24),
+      utils.createMaterial({ texture: 'brushed_metal', color: '#475569', roughness: 0.28, metalness: 0.8 })
     );
     tower.position.set(0, 0.58, 0);
     tower.castShadow = true;
     utils.tagLayer(tower, 'outer');
     wrapper.add(tower);
 
+    const yawServo = buildMicroServo(utils.createMaterial);
+    yawServo.position.set(0, 0.88, 0);
+    utils.tagLayer(yawServo, 'internal');
+    wrapper.add(yawServo);
+
     this.yawTurret = new THREE.Group();
-    this.yawTurret.position.set(0, 0.96, 0);
+    this.yawTurret.position.set(0, 1.02, 0);
     wrapper.add(this.yawTurret);
 
     const uBracket = new THREE.Mesh(
-      new THREE.BoxGeometry(0.92, 0.12, 0.32),
-      utils.createMaterial({ color: '#334155', roughness: 0.35, metalness: 0.7 })
+      new THREE.BoxGeometry(0.92, 0.1, 0.32),
+      utils.createMaterial({ texture: 'brushed_metal', color: '#64748b', roughness: 0.3, metalness: 0.8 })
     );
-    uBracket.position.y = 0.06;
+    uBracket.position.y = 0.05;
     utils.tagLayer(uBracket, 'outer');
     this.yawTurret.add(uBracket);
+
+    const pitchServo = buildMicroServo(utils.createMaterial);
+    pitchServo.rotation.z = Math.PI / 2;
+    pitchServo.position.set(0.42, 0.28, 0);
+    utils.tagLayer(pitchServo, 'internal');
+    this.yawTurret.add(pitchServo);
 
     // Pitch tilt frame holding solar panel & 4 LDR sensors
     this.tiltFrame = new THREE.Group();
     this.tiltFrame.position.set(0, 0.32, 0);
     this.yawTurret.add(this.tiltFrame);
 
-    const panelBack = new THREE.Mesh(
-      new THREE.BoxGeometry(1.95, 0.08, 1.35),
-      utils.createMaterial({ color: '#cbd5e1', roughness: 0.32, metalness: 0.75 })
+    const panelFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(1.98, 0.08, 1.38),
+      utils.createMaterial({ texture: 'polished_chrome', color: '#cbd5e1', roughness: 0.24, metalness: 0.85 })
     );
-    panelBack.castShadow = true;
-    utils.tagLayer(panelBack, 'outer');
-    this.tiltFrame.add(panelBack);
+    panelFrame.castShadow = true;
+    utils.tagLayer(panelFrame, 'outer');
+    this.tiltFrame.add(panelFrame);
 
     const pvCells = new THREE.Mesh(
-      new THREE.BoxGeometry(1.82, 0.03, 1.22),
+      new THREE.BoxGeometry(1.84, 0.03, 1.24),
       utils.createMaterial({
         color: '#1e3a8a',
-        emissive: '#0284c7',
-        emissiveIntensity: 0.18,
-        roughness: 0.12,
+        roughness: 0.14,
         metalness: 0.65,
         clearcoat: 0.9,
       })
     );
-    pvCells.position.y = 0.05;
+    pvCells.position.y = 0.045;
     utils.tagLayer(pvCells, 'outer');
     this.tiltFrame.add(pvCells);
 
+    // Silver busbar grid lines across solar cells
+    const busMat = utils.createMaterial({ color: '#cbd5e1', roughness: 0.25, metalness: 0.9 });
+    for (let i = -2; i <= 2; i++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.008, 0.014), busMat);
+      bar.position.set(0, 0.062, i * 0.24);
+      this.tiltFrame.add(bar);
+    }
+
     // 4 Quadrant LDR sensors with shading hoods
-    const ldrMat = utils.createMaterial({ color: '#f59e0b', emissive: '#d97706', emissiveIntensity: 0.45, roughness: 0.25 });
-    const hoodMat = utils.createMaterial({ color: '#0f172a', roughness: 0.5, metalness: 0.3 });
+    const ldrMat = utils.createMaterial({ color: '#d97706', roughness: 0.3 });
+    const hoodMat = utils.createMaterial({ color: '#0f172a', roughness: 0.55, metalness: 0.25 });
     const corners: [number, number][] = [[-0.82, -0.52], [0.82, -0.52], [-0.82, 0.52], [0.82, 0.52]];
     for (const [cx, cz] of corners) {
-      const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 12, 1, true), hoodMat);
+      const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 14, 1, true), hoodMat);
       hood.position.set(cx, 0.12, cz);
       const ldr = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 12), ldrMat);
       ldr.position.set(cx, 0.07, cz);
@@ -364,50 +331,27 @@ export class SolarTrackerSolver implements PhysicsSolver {
       this.tiltFrame.add(hood, ldr);
     }
 
-    // Artificial Sun Orb + light cone
+    // Artificial Sun Orb (subdued emissive so it doesn't wash out)
     this.sunOrb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 24, 20),
-      utils.createMaterial({
-        color: '#fef08a',
-        emissive: '#f59e0b',
-        emissiveIntensity: 1.4,
-        roughness: 0.1,
-      })
+      new THREE.SphereGeometry(0.22, 24, 20),
+      utils.createMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.45, roughness: 0.2 })
     );
     utils.tagLayer(this.sunOrb, 'field');
     wrapper.add(this.sunOrb);
 
-    this.sunGlow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.38, 20, 16),
-      utils.createMaterial({
-        color: '#fde047',
-        emissive: '#f59e0b',
-        emissiveIntensity: 0.55,
-        opacity: 0.24,
-      })
-    );
-    utils.tagLayer(this.sunGlow, 'field');
-    wrapper.add(this.sunGlow);
-
     this.lightBeam = new THREE.Mesh(
       new THREE.ConeGeometry(0.85, 2.2, 24, 1, true),
-      utils.createMaterial({
-        color: '#fef08a',
-        emissive: '#f59e0b',
-        emissiveIntensity: 0.22,
-        opacity: 0.14,
-        doubleSided: true,
-      })
+      utils.createMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 0.08, opacity: 0.08, doubleSided: true })
     );
     utils.tagLayer(this.lightBeam, 'field');
     wrapper.add(this.lightBeam);
 
-    this.photonParticles = utils.createParticleFlow(55, {
+    this.photonParticles = utils.createParticleFlow(40, {
       origin: [0, 3.0, 0],
       direction: [0, -1.5, 0],
       spread: 0.7,
       speed: 2.2,
-      size: 0.045,
+      size: 0.036,
       colorStart: '#fef08a',
       colorEnd: '#38bdf8',
       linkedParam: 'irradiance',
@@ -437,13 +381,11 @@ export class SolarTrackerSolver implements PhysicsSolver {
     const sz = Math.sin(az) * Math.cos(elevRad) * r;
 
     this.sunOrb.position.set(sx, sy, sz);
-    this.sunGlow.position.set(sx, sy, sz);
     this.lightBeam.position.set(sx * 0.5, 1.15 + (sy - 1.15) * 0.5, sz * 0.5);
     this.lightBeam.lookAt(0, 1.28, 0);
     this.lightBeam.rotateX(-Math.PI / 2);
     this.lightBeam.visible = showVectors;
 
-    // Panel tracks sun smoothly based on trackingGain
     const targetYaw = Math.atan2(sx, sz);
     const targetTilt = Math.PI / 2 - elevRad;
     this.yawTurret.rotation.y = THREE.MathUtils.lerp(this.yawTurret.rotation.y, targetYaw, Math.min(1, dt * 3.5 * trackingGain + 0.08));
@@ -491,76 +433,76 @@ export class MaglevTrackSolver implements PhysicsSolver {
 
     const utils = createSculptUtils(wrapper, this.particleUpdaters, ctx.maxAnisotropy);
 
-    // Track plinth
-    const plinth = new THREE.Mesh(
-      new THREE.BoxGeometry(5.6, 0.24, 2.2),
-      utils.createMaterial({ color: '#0f172a', roughness: 0.38, metalness: 0.45 })
-    );
-    plinth.position.set(0, 0.12, 0);
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
+    const plinth = buildBeveledPlinth(5.6, 2.2, 0.24, utils.createMaterial);
     utils.tagLayer(plinth, 'outer');
     wrapper.add(plinth);
 
-    // Guideway rails (Halbach permanent magnets)
-    const railMat = utils.createMaterial({ texture: 'brushed_metal', color: '#94a3b8', roughness: 0.24, metalness: 0.85 });
-    const railL = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.18, 0.24), railMat);
-    railL.position.set(0, 0.33, 0.56);
+    const railMat = utils.createMaterial({ texture: 'brushed_metal', color: '#94a3b8', roughness: 0.24, metalness: 0.88 });
+    const railL = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.16, 0.22), railMat);
+    railL.position.set(0, 0.32, 0.56);
     const railR = railL.clone();
     railR.position.z = -0.56;
     utils.tagLayer(railL, 'outer');
     utils.tagLayer(railR, 'outer');
     wrapper.add(railL, railR);
 
-    // Copper stator coils along center channel
-    const copperMat = utils.createMaterial({ color: '#d97706', emissive: '#b45309', emissiveIntensity: 0.15, roughness: 0.25, metalness: 0.88 });
+    // Clear acrylic lateral guard walls
+    const guardMat = utils.createMaterial({ color: '#bae6fd', roughness: 0.1, opacity: 0.26 });
+    const guardL = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.34, 0.04), guardMat);
+    guardL.position.set(0, 0.55, 0.7);
+    const guardR = guardL.clone();
+    guardR.position.z = -0.7;
+    utils.tagLayer(guardL, 'outer');
+    utils.tagLayer(guardR, 'outer');
+    wrapper.add(guardL, guardR);
+
+    // Copper stator coils along center channel (crisp PBR copper, no washout)
+    const copperMat = utils.createMaterial({ texture: 'copper_coil', color: '#d97706', roughness: 0.24, metalness: 0.9 });
     for (let i = 0; i < 9; i++) {
       const x = -2.2 + i * 0.55;
-      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.04, 10, 20), copperMat.clone());
-      coil.position.set(x, 0.32, 0);
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.042, 12, 24), copperMat.clone());
+      coil.position.set(x, 0.3, 0);
       coil.rotation.x = Math.PI / 2;
       utils.tagLayer(coil, 'internal');
       wrapper.add(coil);
       this.coils.push(coil);
     }
 
-    // Levitating Maglev Pod
+    // Streamlined Lathe-sculpted Maglev Pod
     this.pod = new THREE.Group();
     this.pod.position.set(0, 0.72, 0);
     wrapper.add(this.pod);
 
-    const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(1.35, 0.32, 0.78),
-      utils.createMaterial({ color: '#f8fafc', roughness: 0.18, metalness: 0.2, clearcoat: 0.9 })
+    const bodyPts: THREE.Vector2[] = [
+      new THREE.Vector2(0.01, -1.15),
+      new THREE.Vector2(0.24, -0.85),
+      new THREE.Vector2(0.32, -0.45),
+      new THREE.Vector2(0.32, 0.45),
+      new THREE.Vector2(0.24, 0.85),
+      new THREE.Vector2(0.01, 1.15),
+    ];
+    const fuselage = new THREE.Mesh(
+      new THREE.LatheGeometry(bodyPts, 28),
+      utils.createMaterial({ color: '#f1f5f9', roughness: 0.22, metalness: 0.22, clearcoat: 0.85 })
     );
-    chassis.castShadow = true;
-    utils.tagLayer(chassis, 'outer');
-    this.pod.add(chassis);
+    fuselage.rotation.z = Math.PI / 2;
+    fuselage.scale.set(0.75, 1, 1.15);
+    fuselage.castShadow = true;
+    utils.tagLayer(fuselage, 'outer');
+    this.pod.add(fuselage);
 
-    const noseCone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.39, 0.55, 16),
-      utils.createMaterial({ color: '#0ea5e9', roughness: 0.2, metalness: 0.45 })
+    // Cyan window stripe
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.08, 0.76),
+      utils.createMaterial({ color: '#0284c7', roughness: 0.15, metalness: 0.5 })
     );
-    noseCone.rotation.z = -Math.PI / 2;
-    noseCone.position.set(0.95, 0, 0);
-    utils.tagLayer(noseCone, 'outer');
-    this.pod.add(noseCone);
+    stripe.position.y = 0.06;
+    utils.tagLayer(stripe, 'outer');
+    this.pod.add(stripe);
 
-    const tailCone = noseCone.clone();
-    tailCone.rotation.z = Math.PI / 2;
-    tailCone.position.set(-0.95, 0, 0);
-    utils.tagLayer(tailCone, 'outer');
-    this.pod.add(tailCone);
-
-    // Levitation magnetic field rings under pod
-    const ringMat = utils.createMaterial({
-      color: '#22d3ee',
-      emissive: '#06b6d4',
-      emissiveIntensity: 0.85,
-      opacity: 0.55,
-    });
+    const ringMat = utils.createMaterial({ color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 0.22, opacity: 0.35 });
     for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 10, 24), ringMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.02, 10, 24), ringMat);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(-0.4 + i * 0.4, -0.22, 0);
       utils.tagLayer(ring, 'field');
@@ -568,12 +510,12 @@ export class MaglevTrackSolver implements PhysicsSolver {
       this.fieldRings.push(ring);
     }
 
-    this.fluxParticles = utils.createParticleFlow(54, {
+    this.fluxParticles = utils.createParticleFlow(38, {
       origin: [-2.2, 0.45, 0],
       direction: [2.2, 0.2, 0],
-      spread: 0.45,
-      speed: 2.5,
-      size: 0.04,
+      spread: 0.4,
+      speed: 2.2,
+      size: 0.032,
       colorStart: '#22d3ee',
       colorEnd: '#a855f7',
       linkedParam: 'coilCurrent',
@@ -605,9 +547,9 @@ export class MaglevTrackSolver implements PhysicsSolver {
     for (let i = 0; i < this.coils.length; i++) {
       const dist = Math.abs(this.coils[i].position.x - xPos);
       const mat = this.coils[i].material as THREE.MeshPhysicalMaterial;
-      const active = Math.max(0, 1 - dist / 0.9);
-      mat.emissive.setHex(active > 0.2 ? 0x22d3ee : 0xb45309);
-      mat.emissiveIntensity = 0.15 + active * 0.9;
+      const active = Math.max(0, 1 - dist / 0.85);
+      mat.emissive.setHex(active > 0.25 ? 0x06b6d4 : 0x000000);
+      mat.emissiveIntensity = active * 0.22;
     }
 
     for (const r of this.fieldRings) {
@@ -657,25 +599,13 @@ export class WindHydroSolver implements PhysicsSolver {
 
     const utils = createSculptUtils(wrapper, this.particleUpdaters, ctx.maxAnisotropy);
 
-    const plinth = new THREE.Mesh(
-      new THREE.BoxGeometry(4.8, 0.24, 3.2),
-      utils.createMaterial({ color: '#111827', roughness: 0.38, metalness: 0.45 })
-    );
-    plinth.position.set(0, 0.12, 0);
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
+    const plinth = buildBeveledPlinth(4.8, 3.2, 0.24, utils.createMaterial);
     utils.tagLayer(plinth, 'outer');
     wrapper.add(plinth);
 
-    // Clear water trough for micro-hydro wheel
     const trough = new THREE.Mesh(
       new THREE.BoxGeometry(2.1, 0.55, 1.3),
-      utils.createMaterial({
-        color: '#0ea5e9',
-        roughness: 0.1,
-        transmission: 0.55,
-        opacity: 0.42,
-      })
+      utils.createMaterial({ color: '#0ea5e9', roughness: 0.08, transmission: 0.62, opacity: 0.38 })
     );
     trough.position.set(-0.95, 0.52, 0);
     utils.tagLayer(trough, 'outer');
@@ -687,13 +617,13 @@ export class WindHydroSolver implements PhysicsSolver {
     wrapper.add(this.hydroWheel);
 
     const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.18, 0.5, 18),
+      new THREE.CylinderGeometry(0.18, 0.18, 0.5, 20),
       utils.createMaterial({ texture: 'brushed_metal', color: '#cbd5e1', roughness: 0.25, metalness: 0.85 })
     );
     hub.rotation.x = Math.PI / 2;
     this.hydroWheel.add(hub);
 
-    const paddleMat = utils.createMaterial({ color: '#38bdf8', roughness: 0.3, metalness: 0.4 });
+    const paddleMat = utils.createMaterial({ color: '#0284c7', roughness: 0.28, metalness: 0.45 });
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2;
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.38), paddleMat);
@@ -703,10 +633,10 @@ export class WindHydroSolver implements PhysicsSolver {
       this.hydroWheel.add(blade);
     }
 
-    // Vertical-axis wind turbine tower (center-right)
+    // Vertical-axis wind turbine tower
     const mast = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.12, 2.2, 16),
-      utils.createMaterial({ color: '#64748b', roughness: 0.35, metalness: 0.75 })
+      new THREE.CylinderGeometry(0.08, 0.12, 2.2, 18),
+      utils.createMaterial({ texture: 'polished_chrome', color: '#64748b', roughness: 0.28, metalness: 0.85 })
     );
     mast.position.set(0.35, 1.34, 0);
     utils.tagLayer(mast, 'outer');
@@ -716,7 +646,14 @@ export class WindHydroSolver implements PhysicsSolver {
     this.windRotor.position.set(0.35, 2.25, 0);
     wrapper.add(this.windRotor);
 
-    const vaneMat = utils.createMaterial({ color: '#f8fafc', roughness: 0.24, metalness: 0.35 });
+    const capMat = utils.createMaterial({ color: '#334155', roughness: 0.35, metalness: 0.7 });
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.04, 28), capMat);
+    topCap.position.y = 0.45;
+    const botCap = topCap.clone();
+    botCap.position.y = -0.45;
+    this.windRotor.add(topCap, botCap);
+
+    const vaneMat = utils.createMaterial({ color: '#e2e8f0', roughness: 0.28, metalness: 0.3, doubleSided: true });
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
       const scoop = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.88, 16, 1, true, 0, Math.PI), vaneMat);
@@ -726,10 +663,9 @@ export class WindHydroSolver implements PhysicsSolver {
       this.windRotor.add(scoop);
     }
 
-    // Copper Dynamo Generator
     this.dynamoRotor = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.32, 0.42, 20),
-      utils.createMaterial({ color: '#d97706', roughness: 0.25, metalness: 0.88 })
+      new THREE.CylinderGeometry(0.32, 0.32, 0.42, 24),
+      utils.createMaterial({ texture: 'copper_coil', color: '#d97706', roughness: 0.25, metalness: 0.9 })
     );
     this.dynamoRotor.rotation.x = Math.PI / 2;
     this.dynamoRotor.position.set(0.35, 0.55, 0.45);
@@ -738,30 +674,30 @@ export class WindHydroSolver implements PhysicsSolver {
 
     // Output Streetlamp LED
     const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.06, 1.75, 12),
-      utils.createMaterial({ color: '#334155', roughness: 0.4, metalness: 0.7 })
+      new THREE.CylinderGeometry(0.05, 0.06, 1.75, 14),
+      utils.createMaterial({ color: '#334155', roughness: 0.38, metalness: 0.75 })
     );
     pole.position.set(1.75, 1.1, -0.35);
     utils.tagLayer(pole, 'outer');
     wrapper.add(pole);
 
     this.lampMat = utils.createMaterial({
-      color: '#fef08a',
-      emissive: '#fbbf24',
-      emissiveIntensity: 0.5,
-      roughness: 0.15,
+      color: '#fde047',
+      emissive: '#f59e0b',
+      emissiveIntensity: 0.25,
+      roughness: 0.18,
     });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 14), this.lampMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 14), this.lampMat);
     bulb.position.set(1.75, 2.02, -0.35);
     utils.tagLayer(bulb, 'field');
     wrapper.add(bulb);
 
-    this.waterFlow = utils.createParticleFlow(60, {
+    this.waterFlow = utils.createParticleFlow(48, {
       origin: [-1.9, 1.45, 0],
       direction: [1.1, -0.85, 0],
-      spread: 0.28,
-      speed: 2.3,
-      size: 0.045,
+      spread: 0.26,
+      speed: 2.2,
+      size: 0.036,
       colorStart: '#38bdf8',
       colorEnd: '#0ea5e9',
       linkedParam: 'waterFlowRate',
@@ -784,14 +720,13 @@ export class WindHydroSolver implements PhysicsSolver {
 
     this.windRotor.rotation.y += dt * windSpeed * 1.1;
     this.hydroWheel.rotation.z -= dt * waterFlow * 1.4;
-    const combinedOmega = windSpeed * 0.8 + waterFlow * 1.1;
-    this.dynamoRotor.rotation.y += dt * combinedOmega;
+    this.dynamoRotor.rotation.y += dt * (windSpeed * 0.8 + waterFlow * 1.1);
 
     const windPowerW = 0.5 * 1.225 * 0.45 * Math.pow(windSpeed, 3) * 0.25 * efficiency;
     const hydroPowerW = 9.81 * waterFlow * 0.35 * efficiency;
     const totalPowerW = windPowerW + hydroPowerW;
 
-    this.lampMat.emissiveIntensity = THREE.MathUtils.clamp(totalPowerW / 18, 0.08, 1.4);
+    this.lampMat.emissiveIntensity = THREE.MathUtils.clamp(totalPowerW / 45, 0.06, 0.42);
     this.waterFlow.visible = showTrails && waterFlow > 0.2;
     for (const u of this.particleUpdaters) u(dt, this.elapsed, params);
 
@@ -831,17 +766,10 @@ export class SeismographSolver implements PhysicsSolver {
 
     const utils = createSculptUtils(wrapper, this.particleUpdaters, ctx.maxAnisotropy);
 
-    // Fixed outer plinth
-    const plinth = new THREE.Mesh(
-      new THREE.BoxGeometry(4.8, 0.2, 3.2),
-      utils.createMaterial({ color: '#0f172a', roughness: 0.4, metalness: 0.42 })
-    );
-    plinth.position.set(0, 0.1, 0);
-    plinth.receiveShadow = true;
+    const plinth = buildBeveledPlinth(4.8, 3.2, 0.2, utils.createMaterial);
     utils.tagLayer(plinth, 'outer');
     wrapper.add(plinth);
 
-    // Shaking ground table
     this.shakePlatform = new THREE.Group();
     this.shakePlatform.position.set(0, 0.24, 0);
     wrapper.add(this.shakePlatform);
@@ -855,8 +783,7 @@ export class SeismographSolver implements PhysicsSolver {
     utils.tagLayer(table, 'outer');
     this.shakePlatform.add(table);
 
-    // Support A-frame
-    const frameMat = utils.createMaterial({ texture: 'brushed_metal', color: '#94a3b8', roughness: 0.28, metalness: 0.8 });
+    const frameMat = utils.createMaterial({ texture: 'polished_chrome', color: '#94a3b8', roughness: 0.24, metalness: 0.85 });
     const upright = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.85, 0.16), frameMat);
     upright.position.set(-1.35, 1.0, 0);
     const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.14), frameMat);
@@ -865,29 +792,64 @@ export class SeismographSolver implements PhysicsSolver {
     utils.tagLayer(crossBeam, 'outer');
     this.shakePlatform.add(upright, crossBeam);
 
-    // Suspended inertial pendulum + stylus
+    // Suspended inertial brass pendulum + stylus
     this.pendulumArm = new THREE.Group();
     this.pendulumArm.position.set(-0.35, 1.82, 0);
     this.shakePlatform.add(this.pendulumArm);
 
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.25, 10), frameMat);
     rod.position.set(0, -0.62, 0);
+    const bobPts: THREE.Vector2[] = [
+      new THREE.Vector2(0.01, -0.22),
+      new THREE.Vector2(0.28, -0.18),
+      new THREE.Vector2(0.3, 0.16),
+      new THREE.Vector2(0.08, 0.22),
+    ];
     const brassBob = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.28, 0.34, 24),
-      utils.createMaterial({ color: '#f59e0b', roughness: 0.22, metalness: 0.88 })
+      new THREE.LatheGeometry(bobPts, 28),
+      utils.createMaterial({ color: '#f59e0b', roughness: 0.2, metalness: 0.9 })
     );
     brassBob.position.set(0, -1.18, 0);
-    const stylus = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.04, 0.04), frameMat);
+    const stylus = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.035, 0.035), frameMat);
     stylus.position.set(0.58, -1.18, 0);
     utils.tagLayer(rod, 'internal');
     utils.tagLayer(brassBob, 'internal');
     utils.tagLayer(stylus, 'internal');
     this.pendulumArm.add(rod, brassBob, stylus);
 
-    // Rotating recording paper drum
+    // Rotating recording paper drum with seismic chart grid & red wave
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const c2d = canvas.getContext('2d');
+    if (c2d) {
+      c2d.fillStyle = '#f8fafc';
+      c2d.fillRect(0, 0, 512, 256);
+      c2d.strokeStyle = '#cbd5e1';
+      c2d.lineWidth = 1;
+      for (let x = 0; x < 512; x += 24) {
+        c2d.beginPath(); c2d.moveTo(x, 0); c2d.lineTo(x, 256); c2d.stroke();
+      }
+      for (let y = 0; y < 256; y += 24) {
+        c2d.beginPath(); c2d.moveTo(0, y); c2d.lineTo(512, y); c2d.stroke();
+      }
+      c2d.strokeStyle = '#dc2626';
+      c2d.lineWidth = 3;
+      c2d.beginPath();
+      for (let x = 0; x <= 512; x += 4) {
+        const env = Math.sin((x / 512) * Math.PI);
+        const y = 128 + Math.sin(x * 0.28) * 58 * env;
+        if (x === 0) c2d.moveTo(x, y);
+        else c2d.lineTo(x, y);
+      }
+      c2d.stroke();
+    }
+    const drumTex = new THREE.CanvasTexture(canvas);
+    drumTex.wrapS = THREE.RepeatWrapping;
+
     this.drum = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.42, 1.25, 28),
-      utils.createMaterial({ color: '#f8fafc', roughness: 0.65, metalness: 0.05 })
+      new THREE.CylinderGeometry(0.42, 0.42, 1.25, 32),
+      new THREE.MeshStandardMaterial({ map: drumTex, roughness: 0.72, metalness: 0.04 })
     );
     this.drum.position.set(0.95, 0.64, 0);
     this.drum.rotation.x = Math.PI / 2;
@@ -895,24 +857,24 @@ export class SeismographSolver implements PhysicsSolver {
     utils.tagLayer(this.drum, 'outer');
     this.shakePlatform.add(this.drum);
 
-    // Piezo Alarm Strobe Beacon
+    // Piezo Alarm Strobe Beacon (subdued glow)
     this.alarmLedMat = utils.createMaterial({
       color: '#ef4444',
       emissive: '#dc2626',
-      emissiveIntensity: 0.15,
-      roughness: 0.15,
+      emissiveIntensity: 0.12,
+      roughness: 0.18,
     });
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 14), this.alarmLedMat);
-    beacon.position.set(-1.35, 2.02, 0);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 14), this.alarmLedMat);
+    beacon.position.set(-1.35, 2.0, 0);
     utils.tagLayer(beacon, 'field');
     this.shakePlatform.add(beacon);
 
-    this.seismicWaves = utils.createParticleFlow(50, {
+    this.seismicWaves = utils.createParticleFlow(36, {
       origin: [0, 0.28, 0],
       direction: [1.5, 0.1, 0],
       spread: 1.4,
-      speed: 2.0,
-      size: 0.045,
+      speed: 1.9,
+      size: 0.036,
       colorStart: '#ef4444',
       colorEnd: '#f59e0b',
       linkedParam: 'quakeMagnitude',
@@ -937,12 +899,11 @@ export class SeismographSolver implements PhysicsSolver {
     const groundZ = Math.sin(this.elapsed * Math.PI * 2 * freqHz) * amp;
     this.shakePlatform.position.z = groundZ;
 
-    // Heavy pendulum lags behind ground motion by inertia
     this.pendulumArm.rotation.x = -groundZ * (2.2 - damping);
     this.drum.rotation.y += dt * 0.8;
 
     const alarmActive = magnitude >= 4.5;
-    this.alarmLedMat.emissiveIntensity = alarmActive ? 0.35 + 0.85 * Math.abs(Math.sin(this.elapsed * 10)) : 0.08;
+    this.alarmLedMat.emissiveIntensity = alarmActive ? 0.14 + 0.28 * Math.abs(Math.sin(this.elapsed * 10)) : 0.05;
 
     this.seismicWaves.visible = showTrails;
     for (const u of this.particleUpdaters) u(dt, this.elapsed, params);

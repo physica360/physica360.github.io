@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { TelemetrySnapshot } from '../../types/simulation';
 import type { PhysicsSolver, SolverContext } from '../physicsSolvers';
 import { createSculptUtils, type ParticleUpdater } from '../sculptUtils';
+import { buildArduinoUno, buildL298NDriver, buildWheelAssembly } from './hardwareParts';
 
 export class ObstacleAvoidingCarSolver implements PhysicsSolver {
   private particleUpdaters: ParticleUpdater[] = [];
@@ -10,7 +11,7 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
   private carChassisRig: THREE.Group;
   private electronicsRig: THREE.Group;
   private wheelsRig: THREE.Group;
-  private wheels: THREE.Mesh[] = [];
+  private wheels: THREE.Object3D[] = [];
   private turretRig: THREE.Group;
   private servoHead: THREE.Group;
   private fieldRig: THREE.Group;
@@ -123,35 +124,11 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
     electronicsGroup.name = 'electronicsDeckGroup';
     this.electronicsRig = new THREE.Group();
 
-    const arduinoBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(0.75, 0.08, 0.55),
-      utils.createMaterial({ color: '#0284C7', roughness: 0.35, metalness: 0.28 })
-    );
+    const arduinoBoard = buildArduinoUno(utils.createMaterial);
     arduinoBoard.position.set(-0.55, 1.04, 0);
 
-    const usbPort = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.1, 0.14),
-      utils.createMaterial({ color: '#CBD5E1', roughness: 0.22, metalness: 0.92 })
-    );
-    usbPort.position.set(-0.88, 1.1, -0.14);
-
-    const l298nDriver = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.1, 0.46),
-      utils.createMaterial({ color: '#DC2626', roughness: 0.36, metalness: 0.35 })
-    );
+    const l298nDriver = buildL298NDriver(utils.createMaterial);
     l298nDriver.position.set(-1.35, 1.04, 0);
-
-    const heatsink = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.24, 0.26),
-      utils.createMaterial({ color: '#0F172A', roughness: 0.3, metalness: 0.85 })
-    );
-    heatsink.position.set(-1.42, 1.18, 0);
-
-    const terminalBlock = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.12, 0.32),
-      utils.createMaterial({ color: '#2563EB', roughness: 0.42, metalness: 0.1 })
-    );
-    terminalBlock.position.set(-1.18, 1.12, 0);
 
     const batteryPack = new THREE.Mesh(
       new THREE.BoxGeometry(0.72, 0.2, 0.5),
@@ -174,7 +151,7 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
       this.electronicsRig.add(arch);
     });
 
-    this.electronicsRig.add(arduinoBoard, usbPort, l298nDriver, heatsink, terminalBlock, batteryPack);
+    this.electronicsRig.add(arduinoBoard, l298nDriver, batteryPack);
     electronicsGroup.add(this.electronicsRig);
     utils.tagLayer(electronicsGroup, 'internal');
     wrapper.add(electronicsGroup);
@@ -184,8 +161,6 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
     wheelsSteerGroup.name = 'wheelsSteerGroup';
     this.wheelsRig = new THREE.Group();
 
-    const tireMat = utils.createMaterial({ color: '#0F172A', roughness: 0.78, metalness: 0.08 });
-    const hubMat = utils.createMaterial({ color: '#475569', roughness: 0.28, metalness: 0.82 });
     const wheelPositions: Array<[number, number]> = [
       [-0.15, -0.76],
       [-0.15, 0.76],
@@ -193,17 +168,8 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
       [-1.55, 0.76],
     ];
     for (const [wx, wz] of wheelPositions) {
-      const wheel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.32, 0.2, 24),
-        tireMat
-      );
-      wheel.rotation.x = Math.PI / 2;
+      const wheel = buildWheelAssembly(0.32, 0.2, utils.createMaterial);
       wheel.position.set(wx, 0.48, wz);
-      wheel.castShadow = true;
-
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.22, 16), hubMat);
-      wheel.add(hub);
-
       this.wheelsRig.add(wheel);
       this.wheels.push(wheel);
     }
@@ -354,7 +320,7 @@ export class ObstacleAvoidingCarSolver implements PhysicsSolver {
     const beamHex = avoidanceActive ? 0xf59e0b : 0x10b981;
     this.sonarMat.color.setHex(beamHex);
     this.sonarMat.emissive.setHex(beamHex);
-    this.sonarMat.emissiveIntensity = avoidanceActive ? 0.55 : 0.3;
+    this.sonarMat.emissiveIntensity = avoidanceActive ? 0.25 : 0.12;
 
     for (const u of this.particleUpdaters) {
       u(dt, this.elapsed, params);

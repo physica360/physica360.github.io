@@ -16,6 +16,11 @@ import {
   X,
 } from 'lucide-react';
 import type { SimulationCategory, SimulationSpec } from '../types/simulation';
+import type {
+  WorkingModelClassLevel,
+  WorkingModelProject,
+  WorkingModelTopic,
+} from '../types/workingModels';
 import { Logo } from './Logo';
 
 export interface OfferBanner {
@@ -41,6 +46,17 @@ interface AdminPanelProps {
   onLaunchModel: (model: SimulationSpec) => void;
   onSaveOffer: (offer: OfferBanner) => Promise<void>;
   onDeleteOffer: (id: string) => Promise<void>;
+  adminWorkingModels?: WorkingModelProject[];
+  onPublishWorkingModel?: (wm: WorkingModelProject) => Promise<void>;
+  onDeleteWorkingModel?: (id: string) => Promise<void>;
+  onAnalyzeWorkingModel?: (payload: {
+    title: string;
+    topic: WorkingModelTopic;
+    classLevel: WorkingModelClassLevel;
+    notes: string;
+    generatedCode: string;
+  }) => Promise<Record<string, any>>;
+  onOpenWorkingModel?: (slug: string) => void;
 }
 
 const SAMPLE_THREE_CODE = `const group = new THREE.Group();
@@ -71,8 +87,167 @@ export function AdminPanel({
   onLaunchModel,
   onSaveOffer,
   onDeleteOffer,
+  adminWorkingModels = [],
+  onPublishWorkingModel,
+  onDeleteWorkingModel,
+  onAnalyzeWorkingModel,
+  onOpenWorkingModel,
 }: AdminPanelProps) {
-  const [tab, setTab] = useState<'models' | 'offers'>('models');
+  const [tab, setTab] = useState<'models' | 'build-lab' | 'offers'>('models');
+
+  // Build Lab Intake + AI State
+  const [wmTitle, setWmTitle] = useState('');
+  const [wmSubtitle, setWmSubtitle] = useState('');
+  const [wmTopic, setWmTopic] = useState<WorkingModelTopic>('Mechanics');
+  const [wmClassLevel, setWmClassLevel] = useState<WorkingModelClassLevel>('Class 10');
+  const [wmNotes, setWmNotes] = useState('');
+  const [wmCode, setWmCode] = useState('');
+  const [wmThumb, setWmThumb] = useState('');
+  const [wmAnalysis, setWmAnalysis] = useState<Record<string, any> | null>(null);
+  const [wmAnalyzing, setWmAnalyzing] = useState(false);
+  const [wmSaving, setWmSaving] = useState(false);
+  const [wmError, setWmError] = useState<string | null>(null);
+  const wmThumbRef = useRef<HTMLInputElement | null>(null);
+
+  const handleWmThumbFile = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setWmError('Please upload a valid image (PNG, JPG, WebP).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 640;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const c2d = canvas.getContext('2d');
+        if (c2d) {
+          c2d.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setWmThumb(canvas.toDataURL('image/jpeg', 0.82));
+          setWmError(null);
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAnalyzeBuildLab = async () => {
+    if (!wmCode.trim()) {
+      setWmError('Paste Three.js 3D model code first so Build Lab AI can analyze it.');
+      return;
+    }
+    if (!onAnalyzeWorkingModel) return;
+    setWmAnalyzing(true);
+    setWmError(null);
+    try {
+      const a = await onAnalyzeWorkingModel({
+        title: wmTitle.trim(),
+        topic: wmTopic,
+        classLevel: wmClassLevel,
+        notes: wmNotes.trim(),
+        generatedCode: wmCode.trim(),
+      });
+      setWmAnalysis(a);
+      if (a.title && !wmTitle.trim()) setWmTitle(String(a.title));
+      if (a.subtitle) setWmSubtitle(String(a.subtitle));
+      if (a.topic) setWmTopic(a.topic as WorkingModelTopic);
+      if (a.classLevel) setWmClassLevel(a.classLevel as WorkingModelClassLevel);
+    } catch (err) {
+      setWmError(err instanceof Error ? err.message : 'Build Lab AI analysis failed.');
+    } finally {
+      setWmAnalyzing(false);
+    }
+  };
+
+  const handlePublishBuildLab = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onPublishWorkingModel) return;
+    if (!wmTitle.trim()) {
+      setWmError('Model title is required.');
+      return;
+    }
+    if (!wmCode.trim() || wmCode.trim().length < 30) {
+      setWmError('Paste valid Three.js 3D model code.');
+      return;
+    }
+    setWmSaving(true);
+    setWmError(null);
+    try {
+      const a = wmAnalysis || (onAnalyzeWorkingModel
+        ? await onAnalyzeWorkingModel({
+            title: wmTitle.trim(),
+            topic: wmTopic,
+            classLevel: wmClassLevel,
+            notes: wmNotes.trim(),
+            generatedCode: wmCode.trim(),
+          })
+        : {});
+      const slug = wmTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `wm-${Date.now()}`;
+      const id = `wm-admin-${slug}-${Date.now().toString(36)}`;
+      const costInr = Number(a.estimatedCostInr || 650);
+      const wmProject: WorkingModelProject = {
+        id,
+        slug,
+        title: wmTitle.trim(),
+        subtitle: wmSubtitle.trim() || String(a.subtitle || `Interactive ${wmTopic} Model`),
+        topic: wmTopic,
+        classLevel: wmClassLevel,
+        classBand: String(a.classBand || 'Class 8–12'),
+        estimatedCostInr: costInr,
+        costRangeLabel: String(a.costRangeLabel || `₹${costInr}`),
+        costTier: (a.costTier || (costInr < 500 ? 'under-500' : costInr <= 1000 ? '500-1000' : '1000-2000')) as WorkingModelProject['costTier'],
+        buildTimeMinutes: Number(a.buildTimeMinutes || 120),
+        buildTimeLabel: String(a.buildTimeLabel || '2 hrs'),
+        buildTimeTier: (a.buildTimeTier || 'quick') as WorkingModelProject['buildTimeTier'],
+        difficulty: (a.difficulty || 'Intermediate') as WorkingModelProject['difficulty'],
+        thumbnail: wmThumb || undefined,
+        summary: String(a.summary || wmNotes.trim() || `Hands-on ${wmTopic} working model.`),
+        spec: {
+          id,
+          title: wmTitle.trim(),
+          subtitle: wmSubtitle.trim() || String(a.subtitle || ''),
+          category: wmTopic === 'Chemistry' ? 'Biology & Chemistry' : wmTopic === 'Energy' ? 'Optics & Energy' : wmTopic === 'Robotics' ? 'Engineering' : 'Mechanics',
+          archetype: 'custom_procedural',
+          explanation: String(a.explanation || a.summary || ''),
+          funFact: String(a.funFact || ''),
+          equations: Array.isArray(a.equations) ? a.equations : [],
+          controls: Array.isArray(a.controls) && a.controls.length > 0
+            ? a.controls
+            : [{ key: 'driveSpeed', label: 'Drive Speed', unit: '×', min: 0.2, max: 3, step: 0.1, defaultValue: 1 }],
+          hotspots: Array.isArray(a.hotspots) ? a.hotspots : [],
+          cameraDistance: 8.2,
+          cameraHeight: 3.4,
+          theme: { accentHex: '#38BDF8', secondaryHex: '#A855F7', backgroundHex: '#06060C', showGrid: true, showStars: false },
+          initialParams: { driveSpeed: 1, oscAmp: 1 },
+          generatedCode: wmCode.trim(),
+        },
+        howItWorks: a.howItWorks || {
+          overview: String(a.summary || ''),
+          physicsSteps: [],
+          safetyNote: 'Verify wiring before powering on.',
+        },
+        partsList: Array.isArray(a.partsList) ? a.partsList : [],
+        troubleshooting: Array.isArray(a.troubleshooting) ? a.troubleshooting : [],
+        buildSteps: Array.isArray(a.buildSteps) ? a.buildSteps : [],
+        vivaQuestions: Array.isArray(a.vivaQuestions) ? a.vivaQuestions : [],
+      };
+      await onPublishWorkingModel(wmProject);
+      setWmTitle('');
+      setWmSubtitle('');
+      setWmNotes('');
+      setWmCode('');
+      setWmThumb('');
+      setWmAnalysis(null);
+    } catch (err) {
+      setWmError(err instanceof Error ? err.message : 'Failed to publish to Build Lab.');
+    } finally {
+      setWmSaving(false);
+    }
+  };
 
   // Model Intake & Edit State
   const [editingModelId, setEditingModelId] = useState<string | null>(null);
@@ -316,6 +491,16 @@ export function AdminPanel({
               </button>
               <button
                 type="button"
+                onClick={() => setTab('build-lab')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                  tab === 'build-lab' ? 'bg-cyan-500 text-black font-semibold shadow' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Build Lab ({adminWorkingModels.length})
+              </button>
+              <button
+                type="button"
                 onClick={() => setTab('offers')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                   tab === 'offers' ? 'bg-amber-500 text-black font-semibold shadow' : 'text-zinc-400 hover:text-white'
@@ -339,7 +524,194 @@ export function AdminPanel({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5">
-          {tab === 'models' ? (
+          {tab === 'build-lab' ? (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.25fr_0.9fr]">
+              <form onSubmit={handlePublishBuildLab} className="space-y-4 rounded-xl border border-white/10 bg-white/[0.02] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                    <Sparkles className="h-4 w-4 text-cyan-400" />
+                    Add 3D Working Model to Build Lab
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => void handleAnalyzeBuildLab()}
+                    disabled={wmAnalyzing}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {wmAnalyzing ? 'Analyzing with AI...' : 'Analyze with Build Lab AI'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-mono uppercase text-zinc-400">Model Title *</label>
+                    <input
+                      value={wmTitle}
+                      onChange={(e) => setWmTitle(e.target.value)}
+                      placeholder="e.g. Smart Rainwater Harvester"
+                      className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-mono uppercase text-zinc-400">Topic</label>
+                    <select
+                      value={wmTopic}
+                      onChange={(e) => setWmTopic(e.target.value as WorkingModelTopic)}
+                      className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                    >
+                      <option value="Mechanics">Mechanics</option>
+                      <option value="Energy">Energy</option>
+                      <option value="Robotics">Robotics</option>
+                      <option value="Chemistry">Chemistry</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-mono uppercase text-zinc-400">Class Level</label>
+                    <select
+                      value={wmClassLevel}
+                      onChange={(e) => setWmClassLevel(e.target.value as WorkingModelClassLevel)}
+                      className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                    >
+                      <option value="Class 8">Class 8</option>
+                      <option value="Class 9">Class 9</option>
+                      <option value="Class 10">Class 10</option>
+                      <option value="Class 11">Class 11</option>
+                      <option value="Class 12">Class 12</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-mono uppercase text-zinc-400">Subtitle</label>
+                    <input
+                      value={wmSubtitle}
+                      onChange={(e) => setWmSubtitle(e.target.value)}
+                      placeholder="Auto-filled by Build Lab AI"
+                      className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-mono uppercase text-zinc-400">Upload Thumbnail Image (16:9)</label>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => wmThumbRef.current?.click()}
+                      className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs text-zinc-200 hover:bg-white/10 cursor-pointer"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-cyan-400" />
+                      {wmThumb ? 'Replace Thumbnail' : 'Upload Thumbnail'}
+                    </button>
+                    {wmThumb && (
+                      <img src={wmThumb} alt="Thumbnail preview" className="h-12 w-20 rounded-md object-cover border border-white/15" />
+                    )}
+                    <input
+                      ref={wmThumbRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleWmThumbFile(f);
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-mono uppercase text-zinc-400">Notes / Working Principle Hint (Optional)</label>
+                  <input
+                    value={wmNotes}
+                    onChange={(e) => setWmNotes(e.target.value)}
+                    placeholder="Briefly describe what the model demonstrates for AI analysis..."
+                    className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-mono uppercase text-zinc-400">Three.js 3D Model Code *</label>
+                  <textarea
+                    rows={7}
+                    value={wmCode}
+                    onChange={(e) => setWmCode(e.target.value)}
+                    placeholder="Paste Three.js procedural model code (same format as Gallery Intake)..."
+                    className="w-full rounded-lg border border-white/10 bg-black/60 p-3 font-mono text-[11px] text-cyan-200 outline-none focus:border-cyan-400"
+                  />
+                </div>
+
+                {wmAnalysis && (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-100 space-y-1.5">
+                    <div className="font-semibold text-emerald-300 flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5" />
+                      Build Lab AI Analysis Ready
+                    </div>
+                    <p className="text-[11px] text-zinc-200">{String(wmAnalysis.summary || '')}</p>
+                    <div className="flex flex-wrap gap-2 pt-1 text-[10px] font-mono text-emerald-200">
+                      <span>Cost: {String(wmAnalysis.costRangeLabel || '₹650')}</span>
+                      <span>· Time: {String(wmAnalysis.buildTimeLabel || '2 hrs')}</span>
+                      <span>· Parts: {Array.isArray(wmAnalysis.partsList) ? wmAnalysis.partsList.length : 0}</span>
+                      <span>· Steps: {Array.isArray(wmAnalysis.buildSteps) ? wmAnalysis.buildSteps.length : 0}</span>
+                      <span>· Viva Qs: {Array.isArray(wmAnalysis.vivaQuestions) ? wmAnalysis.vivaQuestions.length : 0}</span>
+                    </div>
+                  </div>
+                )}
+
+                {wmError && <p className="text-xs text-red-400">{wmError}</p>}
+
+                <button
+                  type="submit"
+                  disabled={wmSaving}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-semibold text-black hover:bg-cyan-400 disabled:opacity-50 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  {wmSaving ? 'Publishing to Build Lab...' : 'Publish to Build Lab'}
+                </button>
+              </form>
+
+              <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.02] p-4">
+                <h3 className="text-sm font-semibold text-white">Published Custom Build Lab Models ({adminWorkingModels.length})</h3>
+                {adminWorkingModels.length === 0 ? (
+                  <p className="text-xs text-zinc-400">No custom Build Lab models published yet. Paste Three.js code, click Analyze with Build Lab AI, upload a thumbnail, and publish.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {adminWorkingModels.map((wm) => (
+                      <div key={wm.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/40 p-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {wm.thumbnail && (
+                            <img src={wm.thumbnail} alt={wm.title} className="h-10 w-16 rounded object-cover shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-white">{wm.title}</div>
+                            <div className="text-[10px] text-zinc-400">{wm.topic} · {wm.classLevel} · {wm.costRangeLabel}</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {onOpenWorkingModel && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenWorkingModel(wm.slug)}
+                              className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[10px] text-white hover:bg-white/10 cursor-pointer"
+                            >
+                              Open
+                            </button>
+                          )}
+                          {onDeleteWorkingModel && (
+                            <button
+                              type="button"
+                              onClick={() => void onDeleteWorkingModel(wm.id)}
+                              className="rounded-lg border border-red-500/25 bg-red-500/10 p-1.5 text-red-300 hover:bg-red-500/20 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : tab === 'models' ? (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.25fr_0.9fr]">
               <form onSubmit={handlePublish} className="space-y-4 rounded-xl border border-white/10 bg-white/[0.02] p-4">
                 <div className="flex items-center justify-between">

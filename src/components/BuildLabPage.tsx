@@ -19,12 +19,14 @@ import type {
   WorkingModelClassLevel,
   WorkingModelCostTier,
   WorkingModelDifficulty,
+  WorkingModelProject,
   WorkingModelTopic,
 } from '../types/workingModels';
 import type { UserProfile } from '../services/authService';
 
 interface BuildLabPageProps {
   onNavigate: (path: string) => void;
+  extraModels?: WorkingModelProject[];
   currentUser?: UserProfile | null;
   onOpenAuth?: () => void;
   onOpenProfile?: () => void;
@@ -39,6 +41,7 @@ const TOPIC_ACCENTS: Record<WorkingModelTopic, string> = {
 
 export function BuildLabPage({
   onNavigate,
+  extraModels,
   currentUser,
   onOpenAuth,
   onOpenProfile,
@@ -55,8 +58,13 @@ export function BuildLabPage({
     onNavigate(path);
   };
 
+  const allModels = useMemo(
+    () => [...WORKING_MODELS, ...(extraModels || [])],
+    [extraModels]
+  );
+
   const filteredModels = useMemo(() => {
-    return WORKING_MODELS.filter((m) => {
+    return allModels.filter((m) => {
       if (topic !== 'All' && m.topic !== topic) return false;
       if (classLevel !== 'All' && m.classLevel !== classLevel && !m.classBand.includes(classLevel.replace('Class ', ''))) {
         return false;
@@ -66,7 +74,7 @@ export function BuildLabPage({
       if (difficulty !== 'All' && m.difficulty !== difficulty) return false;
       return true;
     });
-  }, [topic, classLevel, costTier, buildTime, difficulty]);
+  }, [allModels, topic, classLevel, costTier, buildTime, difficulty]);
 
   const hasActiveFilter =
     topic !== 'All' ||

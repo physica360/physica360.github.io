@@ -14,6 +14,7 @@ import { LearnIndexPage } from './components/LearnIndexPage';
 import { BuildLabPage } from './components/BuildLabPage';
 import { WorkingModelDetailPage } from './components/WorkingModelDetailPage';
 import { getWorkingModelBySlug } from './data/workingModels';
+import type { WorkingModelProject } from './types/workingModels';
 import { AuthModal } from './components/AuthModal';
 import { AuthProvider, useAuth, MAX_FREE_BUILDS } from './contexts/AuthContext';
 import { authFetch } from './services/authService';
@@ -235,6 +236,7 @@ function AppContent() {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   // Server siteModels are NEVER hydrated with executable generatedCode from localStorage
   const [adminModels, setAdminModels] = useState<SimulationSpec[]>([]);
+  const [adminWorkingModels, setAdminWorkingModels] = useState<WorkingModelProject[]>([]);
   const [offers, setOffers] = useState<OfferBanner[]>(() => {
     try {
       const raw = localStorage.getItem('kinetix_admin_offers');
@@ -246,13 +248,18 @@ function AppContent() {
 
   const refreshAdminCatalog = useCallback(async () => {
     try {
-      const [mRes, oRes] = await Promise.all([
+      const [mRes, oRes, wRes] = await Promise.all([
         apiFetch('/api/admin/models'),
         apiFetch('/api/admin/offers'),
+        apiFetch('/api/admin/working-models'),
       ]);
       if (mRes.ok) {
         const d = await mRes.json();
         if (Array.isArray(d?.models)) setAdminModels(d.models);
+      }
+      if (wRes.ok) {
+        const d = await wRes.json();
+        if (Array.isArray(d?.workingModels)) setAdminWorkingModels(d.workingModels);
       }
       if (oRes.ok) {
         const d = await oRes.json();
@@ -733,13 +740,16 @@ function AppContent() {
       ) : viewMode === 'build-lab' ? (
         <BuildLabPage
           onNavigate={navigateToPath}
+          extraModels={adminWorkingModels}
           currentUser={currentUser}
           onOpenAuth={() => setShowAuthModal(true)}
           onOpenProfile={() => setShowProfileSidebar(true)}
         />
       ) : viewMode === 'working-model' ? (
         (() => {
-          const project = getWorkingModelBySlug(activeModelSlug);
+          const project =
+            getWorkingModelBySlug(activeModelSlug) ||
+            adminWorkingModels.find((m) => m.slug === activeModelSlug);
           return project ? (
             <WorkingModelDetailPage
               project={project}
@@ -1155,6 +1165,41 @@ function AppContent() {
             pushToast('info', 'Removed custom 3D model from Library.');
           }}
           onLaunchModel={(model) => handleLaunchSandbox(model)}
+          adminWorkingModels={adminWorkingModels}
+          onAnalyzeWorkingModel={async (payload) => {
+            const res = await authFetch('/api/admin/working-models/analyze', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'AI analysis failed');
+            return data.analysis || {};
+          }}
+          onPublishWorkingModel={async (workingModel) => {
+            const res = await authFetch('/api/admin/working-models', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ workingModel }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to publish to Build Lab');
+            await refreshAdminCatalog();
+            pushToast('success', `Published "${workingModel.title}" to Build Lab!`);
+          }}
+          onDeleteWorkingModel={async (id) => {
+            const res = await authFetch(`/api/admin/working-models/${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Failed to delete Build Lab model');
+            await refreshAdminCatalog();
+            pushToast('info', 'Removed custom Build Lab model.');
+          }}
+          onOpenWorkingModel={(slug) => {
+            setShowAdminPanel(false);
+            navigateToPath(`/build-lab/${slug}`);
+          }}
           onSaveOffer={async (offer) => {
             const res = await authFetch('/api/admin/offers', {
               method: 'POST',

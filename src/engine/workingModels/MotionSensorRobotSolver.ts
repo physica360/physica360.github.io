@@ -250,10 +250,10 @@ export class MotionSensorRobotSolver implements PhysicsSolver {
     const alertBlink = detected ? 0.5 + 0.5 * Math.sin(this.elapsed * 12) : 0;
     this.coneMat.color.setHex(detected ? 0xf43f5e : 0x38bdf8);
     this.coneMat.emissive.setHex(detected ? 0xf43f5e : 0x38bdf8);
-    this.coneMat.emissiveIntensity = detected ? 0.45 * alertInt : 0.25;
+    this.coneMat.emissiveIntensity = detected ? 0.16 * alertInt : 0.08;
     this.ledMat.color.setHex(detected ? 0xf43f5e : 0x38bdf8);
     this.ledMat.emissive.setHex(detected ? 0xf43f5e : 0x38bdf8);
-    this.ledMat.emissiveIntensity = detected ? 0.35 + 0.45 * alertBlink : 0.35;
+    this.ledMat.emissiveIntensity = detected ? 0.18 + 0.22 * alertBlink : 0.12;
 
     this.alertArmPivot.rotation.z = detected
       ? 1.9 + Math.sin(this.elapsed * 10) * 0.45 * alertInt

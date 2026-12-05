@@ -1273,6 +1273,251 @@ async function startServer() {
     }
   });
 
+  // =========================================================================
+  // Build Lab (Working Models) Admin & AI Analyzer Routes
+  // =========================================================================
+  app.get('/api/admin/working-models', async (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    if (!firestoreDb) {
+      res.json({ workingModels: [] });
+      return;
+    }
+    try {
+      const snap = await firestoreDb.collection('workingModels').where('active', '==', true).get();
+      const workingModels = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      res.json({ workingModels });
+    } catch (err) {
+      console.error('[GET /api/admin/working-models]', err);
+      res.json({ workingModels: [] });
+    }
+  });
+
+  app.post('/api/admin/working-models/analyze', verifyAuth, requireOwner, async (req: AuthRequest, res) => {
+    const { title = '', topic = 'Mechanics', classLevel = 'Class 10', notes = '', generatedCode = '' } = req.body || {};
+    const cleanCode = typeof generatedCode === 'string' ? generatedCode.slice(0, 48000) : '';
+    const cleanTitle = typeof title === 'string' ? title.trim() : '';
+
+    const fallbackAnalysis = () => {
+      const safeTitle = cleanTitle || 'Custom Science Working Model';
+      return {
+        title: safeTitle,
+        subtitle: `Interactive 3D ${topic} Exhibition Rig`,
+        topic,
+        classLevel,
+        classBand: classLevel === 'Class 11' || classLevel === 'Class 12' ? 'Class 11–12' : 'Class 8–10',
+        estimatedCostInr: 650,
+        costRangeLabel: '₹650',
+        costTier: '500-1000',
+        buildTimeMinutes: 120,
+        buildTimeLabel: '2 hrs',
+        buildTimeTier: 'quick',
+        difficulty: 'Intermediate',
+        summary: notes || `Hands-on ${topic.toLowerCase()} working model demonstrating core physical principles with real-time 3D inspection.`,
+        explanation: notes || `This ${safeTitle} demonstrates ${topic.toLowerCase()} concepts through interactive parameter control and exploded 3D component inspection.`,
+        funFact: `Students who build physical ${topic.toLowerCase()} models retain core exam concepts up to 2x longer than passive textbook reading.`,
+        equations: [
+          { label: 'Energy Conservation', formula: 'E_in = E_out + E_loss', description: 'Total energy input equals useful work plus thermal/frictional losses.' },
+        ],
+        controls: [
+          { key: 'driveSpeed', label: 'Drive Speed', unit: '×', min: 0.2, max: 3.0, step: 0.1, defaultValue: 1.0 },
+          { key: 'oscAmp', label: 'Amplitude / Load', unit: '×', min: 0.2, max: 2.5, step: 0.1, defaultValue: 1.0 },
+        ],
+        hotspots: [
+          { id: 'main-assembly', number: 1, label: 'Primary Assembly', role: 'Core Working Mechanism', description: 'Main functional hardware unit.', position: [0, 1.2, 0], cameraPos: [3.2, 2.4, 3.2], lookAt: [0, 1.0, 0], layerTag: 'outer' },
+        ],
+        howItWorks: {
+          overview: `Analyzed from the 3D assembly: ${safeTitle} converts input energy into observable mechanical, electrical, or chemical output.`,
+          physicsSteps: [
+            { title: 'Input Stage', detail: 'Energy enters the primary actuator or sensor module.', linkedControlKey: 'driveSpeed', linkedLayer: 'outer' },
+            { title: 'Core Transformation', detail: 'Internal components process the physical signal or force.', linkedControlKey: 'oscAmp', linkedLayer: 'internal' },
+            { title: 'Observable Output', detail: 'Measurable motion, light, or chemical change is produced.', linkedLayer: 'field' },
+          ],
+          safetyNote: 'Inspect all wiring and mechanical joints before powering on for exhibition.',
+        },
+        partsList: [
+          { name: 'Base Plinth & Mounting Hardware', spec: 'MDF / Acrylic', quantity: '1 set', estimatedInr: 180 },
+          { name: 'Primary Actuator / Sensor Kit', spec: 'Lab-grade module', quantity: '1 set', estimatedInr: 320 },
+          { name: 'Power Supply & Wiring', spec: '5V–12V DC + jumpers', quantity: '1 set', estimatedInr: 150 },
+        ],
+        troubleshooting: [
+          { symptom: 'No response on power-up', cause: 'Loose ground or reversed polarity', fix: 'Verify common GND and supply polarity with a multimeter.' },
+        ],
+        buildSteps: [
+          { stepNumber: 1, title: 'Mount Base & Frame', instruction: 'Secure the main structural supports onto the plinth.' },
+          { stepNumber: 2, title: 'Install Core Components', instruction: 'Mount sensors, actuators, or glassware securely.' },
+          { stepNumber: 3, title: 'Wire & Calibrate', instruction: 'Connect power leads and verify smooth motion.' },
+        ],
+        vivaQuestions: [
+          { question: `What is the core scientific principle behind ${safeTitle}?`, answer: `It demonstrates ${topic.toLowerCase()} principles through controlled energy conversion and feedback.`, conceptTag: topic },
+          { question: 'How can you improve the efficiency of this working model?', answer: 'Minimize friction, tighten electrical contacts, and calibrate sensor thresholds.', conceptTag: 'Optimization' },
+        ],
+      };
+    };
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.json({ ok: true, analysis: fallbackAnalysis(), source: 'heuristic' });
+      return;
+    }
+
+    try {
+      const prompt = `You are Build Lab AI for Physica360, an educational 3D science exhibition platform for Class 8-12 students in India.
+Analyze the following Three.js 3D model code and metadata, and generate a complete, accurate WorkingModelProject JSON specification.
+
+Title hint: ${cleanTitle || '(derive from code)'}
+Topic: ${topic}
+Class Level: ${classLevel}
+Admin Notes: ${notes || '(none)'}
+
+Three.js Code:
+\`\`\`js
+${cleanCode}
+\`\`\`
+
+Return STRICT JSON matching these exact keys:
+{
+  "title": "string (3-6 words)",
+  "subtitle": "string (4-8 words)",
+  "topic": "Energy" | "Chemistry" | "Robotics" | "Mechanics",
+  "classLevel": "Class 8" | "Class 9" | "Class 10" | "Class 11" | "Class 12",
+  "classBand": "string (e.g. Class 9–11)",
+  "estimatedCostInr": number (realistic Indian student kit cost in INR, e.g. 550),
+  "costRangeLabel": "string (e.g. ₹550)",
+  "costTier": "under-500" | "500-1000" | "1000-2000" | "above-2000",
+  "buildTimeMinutes": number,
+  "buildTimeLabel": "string (e.g. 2 hrs)",
+  "buildTimeTier": "quick" | "half-day" | "weekend",
+  "difficulty": "Beginner" | "Intermediate" | "Advanced",
+  "summary": "1-2 sentence student-friendly summary",
+  "explanation": "2-3 sentence scientific explanation",
+  "funFact": "1 interesting real-world engineering fact",
+  "equations": [{ "label": "string", "formula": "string", "description": "string" }],
+  "controls": [{ "key": "driveSpeed", "label": "string", "unit": "string", "min": 0.2, "max": 3.0, "step": 0.1, "defaultValue": 1.0 }],
+  "hotspots": [{ "id": "string", "number": 1, "label": "string", "role": "string", "description": "string", "position": [0, 1.2, 0], "cameraPos": [3, 2, 3], "lookAt": [0, 1, 0], "layerTag": "outer" }],
+  "howItWorks": {
+    "overview": "string",
+    "physicsSteps": [{ "title": "string", "detail": "string", "linkedLayer": "outer" | "internal" | "field" }],
+    "safetyNote": "string"
+  },
+  "partsList": [{ "name": "string", "spec": "string", "quantity": "string", "estimatedInr": number }],
+  "troubleshooting": [{ "symptom": "string", "cause": "string", "fix": "string" }],
+  "buildSteps": [{ "stepNumber": 1, "title": "string", "instruction": "string" }],
+  "vivaQuestions": [{ "question": "string", "answer": "string", "conceptTag": "string" }]
+}
+Inspect any \`params.<name>\` used in the code's \`update()\` function and include matching keys in \`controls\`. Include 3-4 parts, 3 buildSteps, 2-3 troubleshooting items, and 3-4 teacher vivaQuestions.`;
+
+      const aiRes = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0.35,
+        },
+      });
+      const text = aiRes.text || '';
+      const parsed = JSON.parse(text);
+      res.json({ ok: true, analysis: parsed, source: 'gemini' });
+    } catch (err) {
+      console.error('[POST /api/admin/working-models/analyze]', err);
+      res.json({ ok: true, analysis: fallbackAnalysis(), source: 'fallback' });
+    }
+  });
+
+  app.post('/api/admin/working-models', verifyAuth, requireOwner, async (req: AuthRequest, res) => {
+    const { workingModel } = req.body || {};
+    if (!workingModel || typeof workingModel !== 'object') {
+      res.status(400).json({ error: 'Invalid workingModel payload.' });
+      return;
+    }
+    const cleanTitle = typeof workingModel.title === 'string' ? workingModel.title.trim() : '';
+    const cleanCode = typeof workingModel.spec?.generatedCode === 'string' ? workingModel.spec.generatedCode : '';
+    if (cleanTitle.length < 2 || cleanTitle.length > 120) {
+      res.status(400).json({ error: 'Title must be 2 to 120 characters.' });
+      return;
+    }
+    if (cleanCode.length < 30 || cleanCode.length > 204800) {
+      res.status(400).json({ error: 'Three.js builder code must be between 30 bytes and 200 KB.' });
+      return;
+    }
+    if (!firestoreDb) {
+      res.status(503).json({ error: 'Firestore database unavailable.' });
+      return;
+    }
+
+    const rawId = typeof workingModel.id === 'string' && workingModel.id.trim()
+      ? workingModel.id.trim()
+      : `wm-admin-${toSlug(cleanTitle)}-${Date.now().toString(36)}`;
+    const id = rawId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+    const slug = toSlug(typeof workingModel.slug === 'string' && workingModel.slug ? workingModel.slug : cleanTitle) || id;
+    const nowIso = new Date().toISOString();
+
+    const docData: Record<string, unknown> = {
+      ...workingModel,
+      id,
+      slug,
+      title: cleanTitle,
+      spec: {
+        ...(workingModel.spec || {}),
+        id,
+        slug,
+        title: cleanTitle,
+        archetype: 'custom_procedural',
+        generatedCode: cleanCode,
+      },
+      isAdminAdded: true,
+      active: true,
+      createdAt: typeof workingModel.createdAt === 'string' ? workingModel.createdAt : nowIso,
+      updatedAt: nowIso,
+    };
+
+    const docBytes = Buffer.byteLength(JSON.stringify(docData), 'utf8');
+    if (docBytes > 800_000) {
+      res.status(400).json({
+        error: `Document too large (${Math.round(docBytes / 1024)} KB > 800 KB). Use a smaller thumbnail.`,
+      });
+      return;
+    }
+
+    try {
+      await firestoreDb.collection('workingModels').doc(id).set(docData, { merge: true });
+      await writeAuditLog('upsert_working_model', id, req.authUser!);
+      invalidateSitemapCache();
+      const snap = await firestoreDb.collection('workingModels').where('active', '==', true).get();
+      const workingModels = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      res.json({ ok: true, model: docData, workingModels });
+    } catch (err) {
+      console.error('[POST /api/admin/working-models]', err);
+      const detail = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: `Failed to save working model: ${detail}` });
+    }
+  });
+
+  app.delete('/api/admin/working-models/:id', verifyAuth, requireOwner, async (req: AuthRequest, res) => {
+    if (!firestoreDb) {
+      res.status(503).json({ error: 'Firestore database unavailable.' });
+      return;
+    }
+    const id = String(req.params.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!id) {
+      res.status(400).json({ error: 'Invalid working model id.' });
+      return;
+    }
+    try {
+      await firestoreDb.collection('workingModels').doc(id).delete();
+      await writeAuditLog('delete_working_model', id, req.authUser!);
+      invalidateSitemapCache();
+      const snap = await firestoreDb.collection('workingModels').where('active', '==', true).get();
+      const workingModels = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      res.json({ ok: true, workingModels });
+    } catch (err) {
+      console.error('[DELETE /api/admin/working-models]', err);
+      const detail = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: `Failed to delete working model: ${detail}` });
+    }
+  });
+
   app.get('/api/admin/offers', async (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     if (!firestoreDb) {

@@ -443,6 +443,13 @@ export class SimulationController {
     this.targetExplode = 0;
     this.currentExplode = 0;
 
+    if (this.bloomPass) {
+      const isWorkingModel = spec.archetype.startsWith('wm_');
+      this.bloomPass.strength = isWorkingModel ? 0.08 : 0.28;
+      this.bloomPass.radius = isWorkingModel ? 0.18 : 0.32;
+      this.bloomPass.threshold = isWorkingModel ? 1.18 : 0.94;
+    }
+
     if (spec?.theme?.showStars) {
       this.starField = this.buildStarField();
       this.scene.add(this.starField);

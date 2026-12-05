@@ -324,7 +324,7 @@ export class FootstepPiezoSolver implements PhysicsSolver {
       const mat = this.piezoDiscs[i].material as THREE.MeshPhysicalMaterial;
       const active = i < piezoCount;
       mat.emissive.setHex(active ? 0xf59e0b : 0x1e293b);
-      mat.emissiveIntensity = active ? 0.12 + stepWave * 0.68 : 0.02;
+      mat.emissiveIntensity = active ? 0.05 + stepWave * 0.22 : 0.01;
     }
 
     // Flywheel & electrical power calculation
@@ -337,11 +337,11 @@ export class FootstepPiezoSolver implements PhysicsSolver {
     );
 
     this.dynamoFlywheel.rotation.z -= dt * (1.2 + freqHz * 3.5 + stepWave * 4.5);
-    this.capMat.emissiveIntensity = THREE.MathUtils.clamp(this.storedEnergyJ * 0.08, 0.05, 0.78);
+    this.capMat.emissiveIntensity = THREE.MathUtils.clamp(this.storedEnergyJ * 0.03, 0.02, 0.25);
     this.ledMat.emissiveIntensity = THREE.MathUtils.clamp(
-      (0.15 + stepWave * 0.6 + this.storedEnergyJ * 0.05) * loadMult,
-      0.05,
-      0.82
+      (0.1 + stepWave * 0.25 + this.storedEnergyJ * 0.02) * loadMult,
+      0.04,
+      0.4
     );
 
     this.chargeParticles.visible = showTrails;

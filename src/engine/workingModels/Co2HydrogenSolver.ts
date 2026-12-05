@@ -307,9 +307,9 @@ export class Co2HydrogenSolver implements PhysicsSolver {
 
     this.voltageKnob.rotation.z = -THREE.MathUtils.mapLinear(voltage, 2, 12, -1.2, 1.2);
     this.catalystMat.emissiveIntensity = THREE.MathUtils.clamp(
-      0.12 + (overpotential / 10.5) * catalyst * 0.35,
-      0.08,
-      0.82
+      0.06 + (overpotential / 10.5) * catalyst * 0.18,
+      0.04,
+      0.26
     );
 
     const fillRatio = THREE.MathUtils.clamp(
