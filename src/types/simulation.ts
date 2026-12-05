@@ -48,7 +48,17 @@ export type SolverArchetype =
   | 'wm_co2_hydrogen'
   | 'wm_acid_base_ph'
   | 'wm_motion_robot'
-  | 'wm_obstacle_car';
+  | 'wm_obstacle_car'
+  | 'wm_line_follower'
+  | 'wm_hydraulic_arm'
+  | 'wm_solar_tracker'
+  | 'wm_water_purifier'
+  | 'wm_maglev_track'
+  | 'wm_smart_irrigation'
+  | 'wm_wind_hydro'
+  | 'wm_seismograph'
+  | 'wm_coil_train'
+  | 'wm_electroplating';
 
 export type CameraPresetId = 'perspective' | 'top' | 'side' | 'closeup' | 'micro';
 

@@ -1,4 +1,5 @@
 import type { WorkingModelProject } from '../types/workingModels';
+import { WORKING_MODELS_BATCH_2 } from './workingModels2';
 
 export const WORKING_MODELS: WorkingModelProject[] = [
   {
@@ -1431,6 +1432,7 @@ export const WORKING_MODELS: WorkingModelProject[] = [
       },
     ],
   },
+  ...WORKING_MODELS_BATCH_2,
 ];
 
 export function getWorkingModelBySlug(slug: string): WorkingModelProject | undefined {

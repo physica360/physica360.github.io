@@ -56,9 +56,19 @@ import {
 import {
   AcidBasePhSolver,
   Co2HydrogenSolver,
+  CopperCoilTrainSolver,
+  ElectroplatingCellSolver,
   FootstepPiezoSolver,
+  HydraulicArmSolver,
+  LineFollowerSolver,
+  MaglevTrackSolver,
   MotionSensorRobotSolver,
   ObstacleAvoidingCarSolver,
+  SeismographSolver,
+  SmartIrrigationSolver,
+  SolarTrackerSolver,
+  WaterPurifierSolver,
+  WindHydroSolver,
 } from './workingModels';
 
 export interface SolverContext {
@@ -2066,6 +2076,26 @@ export function createSolverForSpec(ctx: SolverContext): PhysicsSolver {
         return new MotionSensorRobotSolver(ctx);
       case 'wm_obstacle_car':
         return new ObstacleAvoidingCarSolver(ctx);
+      case 'wm_line_follower':
+        return new LineFollowerSolver(ctx);
+      case 'wm_hydraulic_arm':
+        return new HydraulicArmSolver(ctx);
+      case 'wm_solar_tracker':
+        return new SolarTrackerSolver(ctx);
+      case 'wm_water_purifier':
+        return new WaterPurifierSolver(ctx);
+      case 'wm_maglev_track':
+        return new MaglevTrackSolver(ctx);
+      case 'wm_smart_irrigation':
+        return new SmartIrrigationSolver(ctx);
+      case 'wm_wind_hydro':
+        return new WindHydroSolver(ctx);
+      case 'wm_seismograph':
+        return new SeismographSolver(ctx);
+      case 'wm_coil_train':
+        return new CopperCoilTrainSolver(ctx);
+      case 'wm_electroplating':
+        return new ElectroplatingCellSolver(ctx);
       default:
         return new CustomProceduralSolver(ctx);
     }

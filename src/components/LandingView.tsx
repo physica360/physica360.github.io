@@ -776,7 +776,7 @@ export function LandingView({
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {WORKING_MODELS.map((wm) => (
+            {WORKING_MODELS.slice(0, 5).map((wm) => (
               <a
                 key={wm.id}
                 href={`/build-lab/${wm.slug}`}
